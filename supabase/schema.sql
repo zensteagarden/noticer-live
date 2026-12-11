@@ -38,6 +38,9 @@ alter table public.api_waitlist enable row level security;
 drop policy if exists "public read receipts" on public.verification_receipts;
 create policy "public read receipts" on public.verification_receipts for select to anon, authenticated using (true);
 -- api_waitlist has no policies: nobody reads or writes it through the public API.
+grant select on public.verification_receipts to anon, authenticated;
+grant select, insert on public.verification_receipts to service_role;
+grant select on public.api_waitlist to service_role;
 
 -- ---- private side --------------------------------------------------------------------------
 

@@ -113,7 +113,8 @@ export async function POST(request: Request) {
   let k;
   try {
     k = await kernelVerify(base.rule_set, pythonModule({ EVIDENCE: JSON.stringify(evidence) }), RULES[type]);
-  } catch {
+  } catch (e) {
+    console.error(`[verify] kernel did not judge: ${(e as Error).message.slice(0, 160)}`);
     return inconclusive(reported, "The verification kernel could not be reached, so nothing was certified.", reported, r.latencyMs);
   }
 

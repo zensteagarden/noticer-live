@@ -27,8 +27,9 @@ async function kernel(force = false): Promise<Kernel> {
   if (fixedUrl && fixedKey) return { url: fixedUrl.replace(/\/+$/, ""), key: fixedKey };
   if (!force && cached && Date.now() - cached.at < 60_000) return cached;
   const row = await rpc<{ url?: string; api_key?: string } | null>("watch_kernel_get");
-  const url = fixedUrl ?? row?.url;
-  const key = fixedKey ?? row?.api_key;
+  // A lone NOTICER_GATEWAY_URL (an old setting) is ignored: the kernel host reports its own address.
+  const url = row?.url;
+  const key = row?.api_key;
   if (!url || !key) throw new KernelUnavailable("kernel address or key unknown");
   cached = { url: url.replace(/\/+$/, ""), key, at: Date.now() };
   return cached;
