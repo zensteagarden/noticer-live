@@ -18,9 +18,12 @@ export function LoginForm() {
     if (p.get("mode") === "signup") setMode("signup");
     const plan = p.get("plan");
     if (plan && /^(starter|pro|agency)$/.test(plan)) setNext(`/pricing?plan=${plan}`);
+    const nx = p.get("next");
+    const target = nx && /^\/app(\/agency)?$/.test(nx) ? nx : null;
+    if (target) setNext(target);
     setHasTrial(Boolean(readTrial()));
     supabase().auth.getSession().then(({ data }) => {
-      if (data.session) window.location.replace("/app");
+      if (data.session) window.location.replace(target ?? "/app");
     });
   }, []);
 
@@ -54,7 +57,9 @@ export function LoginForm() {
         <h1 className="text-3xl font-extrabold tracking-[-0.02em]">{mode === "signup" ? "Create your free account" : "Sign in"}</h1>
         <p className="mt-2 text-[14px] text-[#CBD5E1]">
           {mode === "signup"
-            ? hasTrial
+            ? next === "/app/agency"
+              ? "Free for one client and three workflows. No card. We help you add the step."
+              : hasTrial
               ? "Your trial dashboard moves into your account and keeps running every hour."
               : "One site, five watchers, checked every hour. Free, no card."
             : "Welcome back to your dashboard."}

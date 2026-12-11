@@ -17,5 +17,11 @@ export async function POST(request: Request) {
 
   const out = await rpc<{ error?: string; user_id?: string }>("watch_user_create", { p_email: body.email, p_password: body.password });
   if (out.error) return json({ error: out.error }, 400);
+  // A founding year bought before signing up is matched by email.
+  try {
+    await rpc("watch_founding_apply", { p_order_id: null, p_email: body.email, p_user: out.user_id ?? null });
+  } catch {
+    /* applied later from the dashboard */
+  }
   return json({ ok: true });
 }

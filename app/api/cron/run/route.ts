@@ -1,6 +1,8 @@
 // The scheduler calls this every few minutes. It runs every watcher of each site that is due.
 import { timingSafeEqual } from "node:crypto";
 import { json, runAndRecord, type SiteBundle } from "@/lib/watch/api";
+import { sendAlert, type Alert } from "@/lib/watch/alerts";
+import { judgeMissed, type Flow } from "@/lib/watch/claims";
 import { env } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
 
@@ -22,13 +24,26 @@ async function authorised(request: Request): Promise<boolean> {
 async function run(request: Request) {
   if (!(await authorised(request))) return json({ error: "forbidden" }, 403);
   const started = Date.now();
+  // Client workflows that went quiet: each quiet spell is judged and recorded once.
+  let missed = 0;
+  try {
+    const quiet = await rpc<{ flow: Flow; minutes_since_last: number }[]>("watch_flows_overdue", { p_limit: 20 });
+    for (const q of quiet) {
+      const j = await judgeMissed(q.flow, q.minutes_since_last);
+      const row = await rpc<{ alert?: Alert }>("watch_claim_record", { p_flow_id: q.flow.id, p_claim: j.claim, p_receipt: j.receipt });
+      if (row.alert) await sendAlert(row.alert, { finding: j.claim.finding, receiptId: (j.receipt?.receipt_id as string | undefined) ?? null });
+      missed++;
+    }
+  } catch (e) {
+    console.error("[claims] quiet-workflow sweep failed:", (e as Error).message);
+  }
   const due = await rpc<string[]>("watch_due", { p_limit: 12 });
   let checks = 0;
   for (const siteId of due) {
     const bundle = await rpc<SiteBundle | null>("watch_site_load", { p_site_id: siteId });
     if (!bundle) continue;
     for (const watcher of bundle.watchers) {
-      if (Date.now() - started > 240_000) return json({ sites: due.length, checks, stopped: "time budget" });
+      if (Date.now() - started > 240_000) return json({ sites: due.length, checks, missed, stopped: "time budget" });
       try {
         await runAndRecord(siteId, watcher);
         checks++;
@@ -37,7 +52,7 @@ async function run(request: Request) {
       }
     }
   }
-  return json({ sites: due.length, checks });
+  return json({ sites: due.length, checks, missed });
 }
 
 export const GET = run;
