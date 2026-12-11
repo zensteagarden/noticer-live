@@ -62,8 +62,8 @@ export default function Docs() {
         <p className="mt-2 text-[15px] text-[#475569]">The latest public receipts and the 24 hour numbers shown on the board.</p>
 
         <p className="mt-12 text-[15px]">
-          Need higher limits or your own claims checked continuously? <Link href="/" className="underline underline-offset-4">Request API access</Link> or{" "}
-          <Link href="/feeds" className="underline underline-offset-4">watch your own site</Link>.
+          Want your own workflows checked on every run?{" "}
+          <Link href="/login?mode=signup&next=/app/agency" className="underline underline-offset-4">Start a free pilot</Link>.
         </p>
       </main>
     </div>

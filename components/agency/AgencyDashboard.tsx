@@ -173,7 +173,7 @@ export function AgencyDashboard() {
       <header className="border-b border-[#E8E5DE]">
         <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-3 px-6 py-5">
           <div className="flex items-center gap-3">
-            <Link href="/agencies" className="text-[18px] font-extrabold tracking-[0.04em]">NOTICER</Link>
+            <Link href="/" className="text-[18px] font-extrabold tracking-[0.04em]">NOTICER</Link>
             <span className="rounded-full bg-[#0F172A] px-2.5 py-0.5 text-[12px] font-semibold text-white">{PLAN_NAME[feed.plan]}</span>
           </div>
           <div className="flex items-center gap-4 text-[14px] text-[#475569]">
@@ -184,7 +184,7 @@ export function AgencyDashboard() {
               className="cursor-pointer hover:text-[#0F172A]"
               onClick={async () => {
                 await supabase().auth.signOut();
-                window.location.assign("/agencies");
+                window.location.assign("/");
               }}
             >
               Sign out

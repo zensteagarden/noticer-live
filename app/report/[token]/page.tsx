@@ -158,7 +158,7 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
           Each check was made from outside the workflow and judged independently. Every verdict carries a signed receipt: open one to see the evidence and its signature.
           Missing evidence is never counted as success; it shows here as &ldquo;not certified&rdquo;.
         </p>
-        <p className="mt-3">Verified by <Link href="/agencies" className="font-semibold text-[#0F172A]">Noticer</Link></p>
+        <p className="mt-3">Verified by <Link href="/" className="font-semibold text-[#0F172A]">Noticer</Link></p>
       </footer>
     </main>
   );
