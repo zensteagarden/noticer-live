@@ -56,8 +56,15 @@ const PRESETS: { label: string; url: string; type: Expectation; text?: string }[
 
 // ---- helpers -------------------------------------------------------------------------------
 
-const hhmmss = (iso: string) => `${new Date(iso).toISOString().slice(11, 19)} UTC`;
-const stamp = (iso: string) => `${new Date(iso).toISOString().slice(0, 19).replace("T", " ")} UTC`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** One timestamp format everywhere on the board: "Dec 11, 17:19:55 UTC". */
+const stamp = (iso: string) => {
+  const d = new Date(iso);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.toISOString().slice(11, 19)} UTC`;
+};
+const isTryIt = (r: Receipt) => r.source_type === "public_try_it";
+/** What the stream shows in its claim column: a status page claim, or the visitor's expectation. */
+const claimCell = (r: Receipt) => (isTryIt(r) ? r.claimed_state : r.reported_status);
 const n = (v: number | null | undefined) => (v == null ? "0" : v.toLocaleString("en-US"));
 
 function shortTarget(r: Receipt): string {
@@ -443,16 +450,16 @@ function Stream({
                 tabIndex={sel || (!selectedId && r === rows[0]) ? 0 : -1}
                 onClick={() => onSelect(r.id)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(r.id); } }}
-                className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[#F1F5F9] py-4 pl-6 pr-6 text-[15px] last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0F172A] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,0.9fr)_7.5rem_4.5rem_6.5rem] ${sel ? "bg-[#F8FAFC] shadow-[inset_3px_0_0_#E5C158]" : "hover:bg-[#FAFAFA]"}`}
+                className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[#F1F5F9] py-4 pl-6 pr-6 text-[15px] last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0F172A] md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,1fr)_7.5rem_4.5rem_9.5rem] ${sel ? "bg-[#F8FAFC] shadow-[inset_3px_0_0_#E5C158]" : "hover:bg-[#FAFAFA]"}`}
               >
-                <span className="truncate font-semibold">{r.workflow_name === "Try-It Check" ? "Try-It Check" : r.workflow_name}</span>
+                <span className="truncate font-semibold">{r.workflow_name}</span>
                 <span className="truncate text-[#334155] max-md:col-span-2 max-md:row-start-2 max-md:text-[13px]" title={r.target_url}>{shortTarget(r)}</span>
-                <span className="hidden truncate text-[#334155] md:block" title={r.claimed_state}>{r.reported_status}</span>
+                <span className={`hidden truncate md:block ${isTryIt(r) ? "text-[#64748B]" : "text-[#334155]"}`} title={isTryIt(r) ? `User expectation: ${r.claimed_state}` : r.claimed_state}>{claimCell(r)}</span>
                 <span className="justify-self-start max-md:col-start-2 max-md:row-start-1">
                   <span className={`inline-block rounded px-2 py-0.5 text-[12px] font-bold tracking-[0.03em] ${VERDICT_STYLE[r.verdict]}`}>{r.verdict}</span>
                 </span>
                 <span className="hidden text-right tabular-nums text-[#334155] md:block">{r.latency_ms != null ? `${r.latency_ms}ms` : "–"}</span>
-                <span className="hidden text-right tabular-nums text-[#334155] md:block">{hhmmss(r.created_at)}</span>
+                <span className="hidden text-right tabular-nums text-[#334155] md:block">{stamp(r.created_at)}</span>
               </div>
             );
           })}
@@ -534,12 +541,13 @@ function ReceiptPanel({ receipt }: { receipt: Receipt | null }) {
             <span className={`inline-block rounded px-3 py-1.5 text-[15px] font-bold tracking-[0.02em] ${VERDICT_STYLE[receipt.verdict]}`}>VERDICT: {receipt.verdict}</span>
             <p className="text-[15px]">
               <span className="font-semibold">{receipt.workflow_name}</span>
+              {isTryIt(receipt) && <span className="ml-2 rounded border border-[#334155] px-1.5 py-0.5 align-middle text-[11px] font-semibold tracking-[0.04em] text-[#94A3B8]">USER EXPECTATION</span>}
               <span className="text-[#94A3B8]"> · {shortTarget(receipt)}</span>
             </p>
 
             <div className="space-y-2.5">
               <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[6.5rem_minmax(0,1fr)] gap-3 rounded-md border border-[#1E293B] bg-[#0D1526] px-4 py-3 text-[14px]">
-                <span className="font-mono text-[12px] tracking-[0.06em] text-[#94A3B8]">CLAIMED:</span>
+                <span className="font-mono text-[12px] tracking-[0.06em] text-[#94A3B8]">{isTryIt(receipt) ? "EXPECTED:" : "CLAIMED:"}</span>
                 <span className={receipt.verdict === "DISPROVED" ? "text-[#F87171] line-through decoration-[#EF4444]" : "text-[#E2E8F0]"}>{receipt.claimed_state}</span>
               </div>
               <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#0D1526] text-[14px]">

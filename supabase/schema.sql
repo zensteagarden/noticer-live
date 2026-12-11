@@ -102,6 +102,9 @@ end $$;
 create or replace function public.noticer_board_record_service(p_row jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
+  if coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') <> 'service_role' then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
   return noticer_private.store(p_row);
 end $$;
 revoke all on function public.noticer_board_record_service(jsonb) from public, anon, authenticated;
@@ -113,7 +116,6 @@ language plpgsql security definer set search_path = '' as $$
 declare v_hits int;
 begin
   perform noticer_private.assert_server(p_secret);
-  delete from noticer_private.rate r where r.minute < now() - interval '10 minutes';
   insert into noticer_private.rate (ip_hash, minute) values (p_ip_hash, date_trunc('minute', now()))
   on conflict (ip_hash, minute) do update set hits = noticer_private.rate.hits + 1
   returning hits into v_hits;
