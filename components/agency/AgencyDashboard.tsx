@@ -304,7 +304,7 @@ export function AgencyDashboard() {
                       </div>
                     </div>
                     <p className="mt-1 text-[15px] text-[#334155]">
-                      {c.kind === "missed" ? "" : c.claimed_count !== null ? `Claimed ${c.claimed_count} item${Number(c.claimed_count) === 1 ? "" : "s"}${c.record_id ? `, record ${c.record_id}` : ""}. ` : c.record_id ? `Claimed record ${c.record_id}. ` : ""}
+                      {c.kind === "missed" || c.verdict === "PROVED" ? "" : c.claimed_count !== null ? `Claimed ${c.claimed_count} item${Number(c.claimed_count) === 1 ? "" : "s"}${c.record_id ? `, record ${c.record_id}` : ""}. ` : c.record_id ? `Claimed record ${c.record_id}. ` : ""}
                       {c.finding}
                       {c.receipt_id && <> <a href={`/receipts/${c.receipt_id}`} target="_blank" rel="noreferrer" className="text-[#64748B] underline underline-offset-4">receipt</a></>}
                     </p>
