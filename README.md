@@ -60,3 +60,21 @@ npm run dry:quiet-edits     # 1 URL with a simulated prior snapshot, no DB write
 ```
 
 Useful flags (both workers): `--dry-run`, `--only=<id>`, `--save-payload=<dir>` (writes the exact `solution.py` and `test_solution.py` the gateway would run, so you can check them with `python -m pytest`). Quiet edits also has `--simulate-change` and `--html-file=<path>` for offline tests.
+
+## Noticer Watch
+
+The product pages live beside the public feeds:
+
+- `/` home page with the "paste your address" form and the public feeds
+- `/watch` no-account trial: discovers checks for the address and runs them
+- `/app` the signed-in dashboard, `/login`, `/pricing`
+- `/api/watch/*`, `/api/auth/signup`, `/api/billing/*`, `/api/polar/webhook`, `/api/cron/run`
+
+How a check works: the website fetches the customer's page safely (`lib/watch/safe-fetch.ts`),
+writes down what it saw as evidence, and sends that with a rule set to the private verification
+service. Only the verdict and a signed receipt come back. The verification service itself is not
+in this repository.
+
+Data lives in a separate Supabase project. Tables are in a schema the public API does not expose;
+the site reaches them only through secret-guarded functions (`supabase/watch/001_watch.sql`).
+Settings are listed in `.env.example`.

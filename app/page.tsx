@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { loadQuietEdits, loadScoreboard, receiptUrl, type QuietEditEvent, type ScoreboardRun } from "@/lib/data";
-import { CTA_LINK } from "@/lib/site";
+import { Logo } from "@/components/watch/Dashboard";
+import { UrlForm } from "@/components/watch/UrlForm";
 
 type Tab = "scoreboard" | "quiet-edits";
 
@@ -13,32 +14,61 @@ const fmt = (iso: string) => `${utc.format(new Date(iso))} UTC`;
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
-  const ctaIsPlaceholder = !/^https?:\/\//.test(CTA_LINK);
-
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
-      <header className="border-b border-slate-200 pb-8">
-        <h1 className="text-3xl font-semibold tracking-tight text-black sm:text-4xl">Noticer Live</h1>
-        <p className="mt-3 text-base text-slate-600">
-          Public silent failures and quiet edits, deterministically verified.
-        </p>
-        <p className="mt-4 text-sm text-slate-500">
-          Put this gate on your own workflows{" "}
-          <span aria-hidden="true">-&gt;</span>{" "}
-          {ctaIsPlaceholder ? (
-            <span className="font-mono text-slate-900">{CTA_LINK}</span>
-          ) : (
-            <a href={CTA_LINK} className="text-slate-900 underline underline-offset-4 hover:text-black">
-              {CTA_LINK.replace(/^https?:\/\//, "")}
-            </a>
-          )}
-        </p>
+    <>
+      <header className="hairline-b bg-header">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+          <Logo />
+          <nav aria-label="Main" className="flex items-center gap-5 text-[13px] font-semibold text-[#CBD5E1]">
+            <Link href="/pricing" className="hover:text-white">Pricing</Link>
+            <Link href="/login" className="hover:text-white">Sign in</Link>
+            <Link href="/login?mode=signup" className="rounded-md border border-gold bg-gold px-3.5 py-2 font-bold text-ink hover:bg-[#f0d070]">Start free</Link>
+          </nav>
+        </div>
       </header>
 
-      <Suspense fallback={<p className="mt-8 text-sm text-slate-400">Loading…</p>}>
-        <Feeds searchParams={searchParams} />
-      </Suspense>
-    </main>
+      <main>
+        <section className="mx-auto w-full max-w-6xl px-5 pb-14 pt-16 sm:px-8 sm:pt-24">
+          <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.18em] text-gold">Noticer Watch</p>
+          <h1 className="mt-4 max-w-3xl text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-6xl">
+            Your site says it works. We check, and sign the proof.
+          </h1>
+          <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[#94A3B8]">
+            Paste your website or API address. In about a minute you see what it claims next to what we
+            actually observed: prices, links, pages, redirects and API responses, each one marked proved or
+            disproved with a signed receipt.
+          </p>
+          <div className="mt-8 max-w-2xl">
+            <UrlForm autoFocus={false} />
+            <p className="mt-3 text-[13px] text-[#64748B]">No account and no card. Your first results are free.</p>
+          </div>
+          <ul className="mt-14 grid gap-4 text-[14px] sm:grid-cols-3">
+            {[
+              ["Catches silent failures", "A page that loads but shows the wrong price, a dead checkout link, an API that answers 200 with the wrong shape."],
+              ["Every verdict has a receipt", "Each check is judged by a private verification kernel and comes back with a signed receipt you can share."],
+              ["Sets itself up", "We read your site, pick the checks that matter and keep running them. You only hear about what broke."],
+            ].map(([title, body]) => (
+              <li key={title} className="hairline-all rounded-lg bg-ribbon p-5">
+                <h2 className="text-[15px] font-bold text-white">{title}</h2>
+                <p className="mt-2 leading-relaxed text-[#94A3B8]">{body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="light-panel">
+          <div className="mx-auto w-full max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
+            <h2 className="text-2xl font-semibold tracking-tight text-black sm:text-3xl">Live on public services</h2>
+            <p className="mt-3 text-base text-slate-600">
+              The same checks, running in public: silent API failures and quiet edits to pricing and terms pages.
+            </p>
+            <Suspense fallback={<p className="mt-8 text-sm text-slate-400">Loading…</p>}>
+              <Feeds searchParams={searchParams} />
+            </Suspense>
+          </div>
+        </section>
+      </main>
+    </>
   );
 }
 
@@ -166,7 +196,7 @@ async function QuietEdits() {
       {rows.map((e: QuietEditEvent) => (
         <li key={e.id} className="py-7">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-lg font-semibold text-black">{e.company}</h2>
+            <h3 className="text-lg font-semibold text-black">{e.company}</h3>
             <span className="rounded-full border border-slate-300 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-slate-600">
               {e.page_type === "tos" ? "TOS" : "Pricing"}
             </span>
