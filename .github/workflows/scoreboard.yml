@@ -1,0 +1,55 @@
+name: API Scoreboard (every 6 hours)
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours (00:17, 06:17, 12:17, 18:17 UTC) to keep gateway credit use near 20/day
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (no database writes, no alerts)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scoreboard
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wcelybpjqpkzofhojhja.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_API_BASE_URL: ${{ vars.LLM_API_BASE_URL }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      # The Noticer gateway is private. It is checked out from its own private repo,
+      # started on this runner for this run only, and stopped when the job ends.
+      - name: Check out the private Noticer gateway
+        uses: actions/checkout@v4
+        with:
+          repository: zensteagarden/causal-engine-gateway
+          token: ${{ secrets.GATEWAY_REPO_TOKEN }}
+          path: .gateway
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start the Noticer gateway (one-run key, logs kept private)
+        run: bash scripts/start-gateway.sh .gateway
+        env:
+          CAUSAL_RECEIPT_SIGNING_KEY: ${{ secrets.CAUSAL_RECEIPT_SIGNING_KEY }}
+      - run: npx tsx workers/scoreboard.ts
