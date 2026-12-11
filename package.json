@@ -14,10 +14,13 @@
     "dry:quiet-edits": "tsx workers/quiet-edits.ts --dry-run --only=vercel --simulate-change"
   },
   "dependencies": {
+    "@polar-sh/nextjs": "^1.0.0",
+    "@polar-sh/sdk": "^1.0.2",
     "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

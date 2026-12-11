@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Noticer Live",
-  description: "Public silent failures and quiet edits, deterministically verified.",
+  title: "Noticer Watch: proof of what your site actually serves",
+  description:
+    "Your systems say 200 OK. Noticer checks what customers actually see, and signs the proof. Paste your site and get real verdicts in a minute.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-      <body className="min-h-screen font-sans">{children}</body>
+    <html lang="en" className={`${inter.variable} ${jetbrains.variable} antialiased`}>
+      <body className="min-h-screen bg-stage font-sans text-white selection:bg-gold/25 selection:text-white">{children}</body>
     </html>
   );
 }

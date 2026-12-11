@@ -1,0 +1,61 @@
+name: Flagship Audit (every 15 minutes)
+
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  # Changes to the audit are dry-run on their pull request before they go live.
+  pull_request:
+    paths:
+      - scripts/run-flagship-audit.ts
+      - config/flagship-targets.json
+      - lib/board/receipt.ts
+      - .github/workflows/noticer-cron.yml
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (no database writes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flagship-audit
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wcelybpjqpkzofhojhja.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.dry_run) && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v5
+      # The Noticer gateway is private. It is checked out from its own private repo,
+      # started on this runner for this run only, and stopped when the job ends.
+      - name: Check out the private Noticer gateway
+        uses: actions/checkout@v5
+        with:
+          repository: zensteagarden/causal-engine-gateway
+          token: ${{ secrets.GATEWAY_REPO_TOKEN }}
+          path: .gateway
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .gateway/requirements.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start the Noticer gateway (one-run keys, logs kept private)
+        run: bash scripts/start-gateway.sh .gateway
+        env:
+          CAUSAL_RECEIPT_SIGNING_KEY: ${{ secrets.CAUSAL_RECEIPT_SIGNING_KEY }}
+          GATEWAY_EXTRA_KEYS: "2"
+      - run: npx tsx scripts/run-flagship-audit.ts

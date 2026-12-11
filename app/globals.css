@@ -1,15 +1,128 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* The Noticer telemetry palette. */
+@theme {
+  --color-header: #080d18;
+  --color-stage: #0a101d;
+  --color-ribbon: #0d1526;
+  --color-receiptstage: #070b14;
+  --color-ivory: #faf9f6;
+  --color-ink: #0f172a;
+  --color-gold: #e5c158;
+  --color-golddark: #b8860b;
+  --color-crimson: #ef4444;
+  --color-crimsonink: #dc2626;
+  --color-emerald: #10b981;
+  --color-emeraldink: #059669;
+  --color-amber: #f59e0b;
+  --color-amberink: #d97706;
 }
 
 html {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
+html,
 body {
+  background: #0a101d;
+  color: #ffffff;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.hairline-b {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.hairline-t {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.hairline-r {
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+.hairline-all {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #080d18;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+/* Selected row: gold left bar on elevated navy. */
+.telemetry-row-selected {
+  background-color: #162238 !important;
+  box-shadow: inset 3px 0 0 0 #e5c158, inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 0 rgba(255, 255, 255, 0.18);
+}
+.telemetry-row-disproved {
+  background-color: rgba(239, 68, 68, 0.06);
+}
+
+@keyframes rowSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.row-enter {
+  animation: rowSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes kpiFlash {
+  0% {
+    transform: scale(1);
+    color: #ffffff;
+  }
+  35% {
+    transform: scale(1.06);
+    color: #ef4444;
+  }
+  100% {
+    transform: scale(1);
+    color: #f87171;
+  }
+}
+.flash-failure {
+  animation: kpiFlash 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-enter,
+  .flash-failure,
+  .animate-ping,
+  .animate-pulse {
+    animation: none !important;
+  }
+}
+
+.json-key { color: #e5c158; }
+.json-string { color: #f8fafc; }
+.json-number { color: #93c5fd; }
+.json-bool { color: #cbd5e1; }
+.json-proved { color: #10b981; font-weight: 600; }
+.json-disproved { color: #ef4444; font-weight: 600; }
+.json-inconclusive { color: #f59e0b; font-weight: 600; }
+
+/* The public feeds keep their light look inside an ivory panel. */
+.light-panel {
+  color-scheme: light;
   background: #ffffff;
   color: #0f172a;
 }

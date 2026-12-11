@@ -89,9 +89,9 @@ export function gatewayConfigured(): boolean {
   return Boolean(env("NOTICER_GATEWAY_URL") && env("NOTICER_API_KEY"));
 }
 
-export async function verify(req: VerifyRequest): Promise<VerifyResult> {
+export async function verify(req: VerifyRequest, keyOverride?: string): Promise<VerifyResult> {
   const base = env("NOTICER_GATEWAY_URL");
-  const key = env("NOTICER_API_KEY");
+  const key = keyOverride ?? env("NOTICER_API_KEY");
   if (!base || !key) throw new NoticerError("NOTICER_GATEWAY_URL and NOTICER_API_KEY must be set");
 
   const body = buildVerifyBody(req);
