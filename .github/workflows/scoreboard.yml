@@ -30,20 +30,20 @@ jobs:
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The Noticer gateway is private. It is checked out from its own private repo,
       # started on this runner for this run only, and stopped when the job ends.
       - name: Check out the private Noticer gateway
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: zensteagarden/causal-engine-gateway
           token: ${{ secrets.GATEWAY_REPO_TOKEN }}
           path: .gateway
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
