@@ -149,7 +149,11 @@ language sql stable set search_path = '' as $$
     'inconclusive_24h', count(*) filter (where r.verdict = 'INCONCLUSIVE'),
     'median_latency_ms', (percentile_cont(0.5) within group (order by r.latency_ms))::int,
     'cost_24h_usd', coalesce(sum(r.estimated_cost_usd), 0),
-    'last_at', max(r.created_at))
-  from public.verification_receipts r where r.created_at > now() - interval '24 hours'
+    'last_at', max(r.created_at),
+    'proved_24h', count(*) filter (where r.verdict = 'PROVED'),
+    'services', count(distinct r.workflow_name))
+  -- Only the scheduled public audit counts. A visitor's own Try It checks stay private to them.
+  from public.verification_receipts r
+  where r.source_type = 'flagship_cron' and r.created_at > now() - interval '24 hours'
 $$;
 grant execute on function public.noticer_board_stats() to anon, authenticated;
