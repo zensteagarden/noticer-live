@@ -3,6 +3,13 @@ name: Flagship Audit (every 15 minutes)
 on:
   schedule:
     - cron: "4,19,34,49 * * * *"
+  # Changes to the audit are dry-run on their pull request before they go live.
+  pull_request:
+    paths:
+      - scripts/run-flagship-audit.ts
+      - config/flagship-targets.json
+      - lib/board/receipt.ts
+      - .github/workflows/noticer-cron.yml
   workflow_dispatch:
     inputs:
       dry_run:
@@ -24,7 +31,7 @@ jobs:
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wcelybpjqpkzofhojhja.supabase.co' }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+      DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.dry_run) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v5
       # The Noticer gateway is private. It is checked out from its own private repo,
