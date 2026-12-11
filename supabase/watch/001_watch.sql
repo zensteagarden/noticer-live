@@ -406,3 +406,20 @@ begin
   insert into private.settings (key, value) values (p_key, p_value)
   on conflict (key) do update set value = excluded.value, updated_at = now();
 end $$;
+
+-- ---- scheduler ------------------------------------------------------------------------------
+-- pg_cron calls the site every 5 minutes with a token generated here; it never leaves the database.
+create table if not exists private.tokens (name text primary key, value text not null);
+insert into private.tokens (name, value) values ('cron', encode(extensions.gen_random_bytes(32), 'hex')) on conflict (name) do nothing;
+
+create or replace function public.watch_cron_token_ok(p_token text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.tokens t where t.name = 'cron' and t.value = p_token)
+$$;
+
+-- select cron.schedule('noticer-watch-run', '*/5 * * * *', $job$
+--   select net.http_post(
+--     url := 'https://noticer-live.vercel.app/api/cron/run',
+--     headers := jsonb_build_object('authorization', 'Bearer ' || (select value from private.tokens where name = 'cron')),
+--     timeout_milliseconds := 300000)
+-- $job$);

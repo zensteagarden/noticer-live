@@ -6,15 +6,21 @@ import { rpc } from "@/lib/watch/db";
 
 export const maxDuration = 300;
 
-function authorised(request: Request): boolean {
+/** The scheduler proves itself with a token that lives only in the database (or the env secret). */
+async function authorised(request: Request): Promise<boolean> {
+  const got = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!got || got.length > 200) return false;
   const want = env("WATCH_CRON_SECRET");
-  const got = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!want || got.length !== want.length) return false;
-  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
+  if (want && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want))) return true;
+  try {
+    return (await rpc<boolean>("watch_cron_token_ok", { p_token: got }, { secret: false })) === true;
+  } catch {
+    return false;
+  }
 }
 
 async function run(request: Request) {
-  if (!authorised(request)) return json({ error: "forbidden" }, 403);
+  if (!(await authorised(request))) return json({ error: "forbidden" }, 403);
   const started = Date.now();
   const due = await rpc<string[]>("watch_due", { p_limit: 12 });
   let checks = 0;
