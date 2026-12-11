@@ -122,7 +122,7 @@ async function audit(t: Target): Promise<ReceiptInput> {
   }
   if (!DRY_RUN) await saveReceipt(k.receiptRecord).catch(() => undefined);
 
-  const observed = clearFailure ? `HTTP ${live.status} on ${new URL(t.live_url).pathname}` : `HTTP ${live.status}${live.status === 401 || live.status === 403 ? " (up, key required)" : " OK"}`;
+  const observed = clearFailure ? `HTTP ${live.status} on ${new URL(t.live_url).pathname}` : `HTTP ${live.status}${[400, 401, 403].includes(live.status) ? " (up, key required)" : " OK"}`;
   let verdict: Verdict, cause: string;
   if (k.verdict === "PASS") {
     verdict = "PROVED";
