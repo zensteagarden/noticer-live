@@ -76,17 +76,20 @@ export async function ensureBilling(): Promise<Billing> {
 
 export async function createCheckout(user: { id: string; email: string }, plan: PlanId): Promise<string> {
   const billing = await ensureBilling();
-  const made = await polar<{ url: string }>("/checkouts/", {
-    method: "POST",
-    body: {
-      products: [billing.products[plan]],
-      external_customer_id: user.id,
-      customer_email: user.email || undefined,
-      success_url: `${SITE_URL}/app?upgraded=1`,
-      metadata: { noticer_plan: plan },
-    },
-  });
-  return made.url;
+  const body = {
+    products: [billing.products[plan]],
+    external_customer_id: user.id,
+    customer_email: user.email || undefined,
+    success_url: `${SITE_URL}/app?upgraded=1`,
+    metadata: { noticer_plan: plan },
+  };
+  try {
+    return (await polar<{ url: string }>("/checkouts/", { method: "POST", body })).url;
+  } catch (e) {
+    // Polar refuses some addresses (for example reserved domains). The customer can type one at checkout.
+    if (!body.customer_email || !/HTTP 422/.test((e as Error).message)) throw e;
+    return (await polar<{ url: string }>("/checkouts/", { method: "POST", body: { ...body, customer_email: undefined } })).url;
+  }
 }
 
 export async function createPortal(userId: string): Promise<string> {
