@@ -53,8 +53,12 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
   const now = new Date().toISOString().slice(0, 7);
   const asked = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : now;
   let r: Report | null = null;
+  let brand: { name: string | null; logo: string | null } | null = null;
   try {
-    r = await rpc<Report | null>("watch_report", { p_token: token, p_month: `${asked}-01` });
+    [r, brand] = await Promise.all([
+      rpc<Report | null>("watch_report", { p_token: token, p_month: `${asked}-01` }),
+      rpc<{ name: string | null; logo: string | null } | null>("watch_report_brand", { p_token: token }).catch(() => null),
+    ]);
   } catch {
     return <p className="mx-auto max-w-[820px] px-6 py-24 text-[#64748B]">This report could not be loaded just now. Please try again in a minute.</p>;
   }
@@ -69,6 +73,10 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
 
   return (
     <main className="mx-auto w-full max-w-[820px] px-6 pb-20 pt-12 sm:pt-16">
+      {brand?.logo && /^https:\/\//.test(brand.logo) && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={brand.logo} alt={brand.name ?? "Agency logo"} referrerPolicy="no-referrer" className="mb-6 max-h-14 max-w-[220px] object-contain" />
+      )}
       <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#B8860B]">Monthly proof report{r.brand ? ` · ${r.brand}` : ""}</p>
       <h1 className="mt-3 text-[34px] font-extrabold leading-tight tracking-[-0.02em] sm:text-[44px]">{r.client}</h1>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[16px] text-[#475569]">

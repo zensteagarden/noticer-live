@@ -25,7 +25,7 @@ export const PAID_PLANS: PlanId[] = ["starter", "pro", "agency"];
 
 // Plans for automation agencies (proof that each client workflow did its job).
 export const FLOW_PLANS = {
-  solo: { name: "Solo", price: 29, clients: 3, workflows: 25, blurb: "Dashboard and monthly proof report with Noticer branding" },
+  solo: { name: "Solo", price: 29, clients: 3, workflows: 25, blurb: "Slack alerts, monthly proof report with Noticer branding" },
   agency: { name: "Agency", price: 99, clients: 15, workflows: 150, blurb: "White-label reports with your name, client share links" },
   scale: { name: "Scale", price: 299, clients: 50, workflows: 600, blurb: "Team seats, exports, priority support" },
 } as const;

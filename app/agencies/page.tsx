@@ -33,7 +33,7 @@ export default function AgenciesPage() {
             {[
               "Add one step to the end of a client workflow. It tells Noticer what the run claims: “14 leads added”, “invoice 2291 sent”.",
               "Noticer checks three things on every run: it arrived on time, the result is in its normal range, and where the result can be read from outside, reality matches the claim.",
-              "You see every result in your dashboard and monthly report the moment it lands. Your client gets a monthly proof report with your logo: runs verified, problems caught, time to fix.",
+              "You get a Slack alert when something is wrong. Your client gets a monthly proof report with your logo: runs verified, problems caught, time to fix.",
             ].map((t, i) => (
               <li key={i} className="flex gap-4">
                 <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D9D4C7] bg-white text-[15px] font-semibold">{i + 1}</span>

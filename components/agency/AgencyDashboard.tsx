@@ -12,6 +12,8 @@ interface Feed {
   plan: "free" | "solo" | "agency" | "scale";
   plan_until: string | null;
   brand_name: string | null;
+  brand_logo_url?: string | null;
+  alerts?: { slack_set: boolean; slack_hint: string | null; email_on: boolean; email: string };
   limits: { clients: number; workflows: number; white_label: boolean };
   keys: { id: string; prefix: string; created_at: string; last_used_at: string | null }[];
   clients: { id: string; name: string; share_token: string }[];
@@ -46,6 +48,8 @@ export function AgencyDashboard() {
   const [clientLabel, setClientLabel] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [brand, setBrand] = useState("");
+  const [logo, setLogo] = useState("");
+  const [slack, setSlack] = useState("");
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState("");
   const [origin, setOrigin] = useState("https://noticer-live.vercel.app");
@@ -62,6 +66,7 @@ export function AgencyDashboard() {
     }
     setFeed(r.data);
     setBrand((b) => b || r.data.brand_name || "");
+    setLogo((l) => l || r.data.brand_logo_url || "");
   }, []);
 
   useEffect(() => {
@@ -107,9 +112,17 @@ export function AgencyDashboard() {
   };
   const saveBrand = async () => {
     setBusy("brand");
-    const r = await api("/api/agency/brand", { body: { brand } });
+    const r = await api("/api/agency/brand", { body: { brand, logo } });
     setBusy("");
     setNotice(r.ok ? "Saved. Your name now appears on your clients' reports." : r.data.error ?? "That did not save.");
+    await load();
+  };
+  const saveSlack = async (value: string) => {
+    setBusy("slack");
+    const r = await api<{ warning?: string }>("/api/agency/alerts", { body: { slack: value, test: Boolean(value) } });
+    setBusy("");
+    setNotice(!r.ok ? r.data.error ?? "That did not save." : r.data.warning ?? (value ? "Saved. A test message was sent to your Slack channel." : "Slack alerts turned off."));
+    if (r.ok) setSlack("");
     await load();
   };
   const checkout = async (plan: string) => {
@@ -318,12 +331,29 @@ export function AgencyDashboard() {
         {/* Settings and plan */}
         <section className="grid gap-4 md:grid-cols-2">
           <div className={`${card} p-6`}>
-            <h2 className="text-[18px] font-bold">Your name on client reports</h2>
+            <h2 className="text-[18px] font-bold">Your name and logo on client reports</h2>
             <p className="mt-1 text-[14px] text-[#64748B]">{feed.limits.white_label ? "Shown at the top of every client's proof report." : "Shown on reports with the Agency or Scale plan."}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} placeholder="Your agency" className="min-w-0 flex-1 rounded-xl border border-[#D9D4C7] px-4 py-2.5 text-[16px] outline-none focus:border-[#0F172A]" />
               <button type="button" className={btn} disabled={busy === "brand"} onClick={saveBrand}>Save</button>
             </div>
+            <input value={logo} onChange={(e) => setLogo(e.target.value)} maxLength={400} placeholder="Link to your logo image (https://…)" className="mt-2 w-full rounded-xl border border-[#D9D4C7] px-4 py-2.5 text-[15px] outline-none focus:border-[#0F172A]" />
+
+            <h3 className="mt-6 text-[15px] font-semibold">Alerts in Slack</h3>
+            <p className="mt-1 text-[14px] text-[#64748B]">
+              {feed.alerts?.slack_set ? `On: problems go to your Slack link ending …${feed.alerts.slack_hint}.` : "Paste a Slack incoming-webhook link. You get a message when a workflow goes wrong, and when it works again."}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input value={slack} onChange={(e) => setSlack(e.target.value)} placeholder="https://hooks.slack.com/services/…" className="min-w-0 flex-1 rounded-xl border border-[#D9D4C7] px-4 py-2.5 text-[15px] outline-none focus:border-[#0F172A]" />
+              <button type="button" className={btn} disabled={busy === "slack" || !slack.trim()} onClick={() => saveSlack(slack.trim())}>Save and test</button>
+            </div>
+            {feed.alerts?.slack_set && (
+              <button type="button" className="mt-2 cursor-pointer text-[14px] text-[#B91C1C] underline underline-offset-4" onClick={() => saveSlack("")}>Turn off Slack alerts</button>
+            )}
+            <p className="mt-1 text-[13px] text-[#94A3B8]">
+              <a href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noreferrer" className="underline">How to get a Slack webhook link</a> (about 2 minutes).
+            </p>
+
             {feed.keys.length > 0 && (
               <>
                 <h3 className="mt-6 text-[15px] font-semibold">API keys</h3>
