@@ -1,0 +1,76 @@
+{
+  "name": "Noticer: prove this run worked",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6f1c2a10-0000-4000-8000-000000000001",
+      "name": "Your workflow's last step",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://noticer-live.vercel.app/api/v1/claims",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer nk_PASTE_YOUR_KEY_HERE"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  client: 'Client name',\n  workflow: $workflow.name,\n  count: $input.all().length,\n  expected_every_minutes: 60\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "6f1c2a10-0000-4000-8000-000000000002",
+      "name": "Noticer: prove this run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Noticer proof step\nConnect this after the last step of a client workflow.\n\nIt sends **counts and ids only**: the client label, the workflow name and how many items the run produced. Noticer checks the run arrived on time and the count is in its normal range, and answers PROVED, DISPROVED or INCONCLUSIVE with a signed receipt.\n\nOptional fields: `record_id` (an id such as an invoice number), `target_url` plus `target_contains` (a page or API where the result can be read from outside), `expected_min`, `expected_max`.\n\nIf Noticer is unreachable, this step never stops your workflow.",
+        "height": 320,
+        "width": 420
+      },
+      "id": "6f1c2a10-0000-4000-8000-000000000003",
+      "name": "About this step",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -60
+      ]
+    }
+  ],
+  "connections": {
+    "Your workflow's last step": {
+      "main": [
+        [
+          {
+            "node": "Noticer: prove this run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

@@ -17,6 +17,32 @@ export default function Docs() {
           side is always INCONCLUSIVE, never an accusation.
         </p>
 
+        <h2 id="claims" className="mt-10 scroll-mt-6 text-[20px] font-bold">POST /api/v1/claims (for automation agencies)</h2>
+        <p className="mt-2 text-[15px] text-[#475569]">
+          The proof step at the end of a client workflow. It says what the run claims; Noticer checks it arrived on time, that the count is in its normal range,
+          and, when you give a <code>target_url</code>, that the result really exists there. Get a key at <Link href="/app/agency" className="underline underline-offset-4">your agency dashboard</Link>,
+          or import the <a href="/n8n/noticer-proof-step.json" className="underline underline-offset-4">n8n template</a>.
+        </p>
+        <pre className={`mt-3 ${code}`}>{`curl -X POST https://noticer-live.vercel.app/api/v1/claims \\
+  -H 'Authorization: Bearer nk_...' \\
+  -H 'content-type: application/json' \\
+  -d '{"client":"Acme Dental","workflow":"New leads to CRM","count":14,"expected_every_minutes":60}'
+
+→ { "verdict": "PROVED",
+    "checks": { "on_time": true, "in_range": true, "outside": "none" },
+    "finding": "Verified: 14 items claimed, inside the normal range ...",
+    "receipt_id": "…", "receipt_url": "https://noticer-live.vercel.app/receipts/…" }`}</pre>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-[#475569]">
+          <li><code>client</code>, <code>workflow</code>: short labels (required). Created on first use.</li>
+          <li><code>count</code> and/or <code>record_id</code>: what the run claims (at least one). Ids only, never names or emails.</li>
+          <li><code>expected_every_minutes</code>: how often runs should arrive. A workflow that goes quiet for 1.5 intervals is flagged on its own.</li>
+          <li><code>expected_min</code>, <code>expected_max</code>: the normal range. Without them, the range is learned from the last runs; until then a run must produce at least 1 item.</li>
+          <li><code>target_url</code> (+ <code>target_contains</code>, default the <code>record_id</code>): where the result can be read from outside.</li>
+        </ul>
+        <p className="mt-3 text-[15px] text-[#475569]">
+          Any other field is refused, so personal data cannot be sent by mistake. If the target or the verification kernel cannot be reached the verdict is INCONCLUSIVE, never PROVED.
+        </p>
+
         <h2 className="mt-10 text-[20px] font-bold">POST /api/verify</h2>
         <p className="mt-2 text-[15px] text-[#475569]">Open endpoint, limited to 10 checks a minute per IP. Public addresses only, 5 second timeout, first 1 MB read.</p>
         <pre className={`mt-3 ${code}`}>{`curl -X POST https://noticer-live.vercel.app/api/verify \\
