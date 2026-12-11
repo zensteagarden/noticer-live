@@ -6,9 +6,9 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Noticer Watch: proof of what your site actually serves",
+  title: "Noticer · Proof your automations worked",
   description:
-    "Your systems say 200 OK. Noticer checks what customers actually see, and signs the proof. Paste your site and get real verdicts in a minute.",
+    "Your workflow says success. Noticer checks where the work was meant to land, and signs the proof.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
