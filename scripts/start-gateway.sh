@@ -41,4 +41,15 @@ echo "::add-mask::${KEY}"
   echo "NOTICER_GATEWAY_URL=http://127.0.0.1:${PORT}"
   echo "NOTICER_API_KEY=${KEY}"
 } >> "${GITHUB_ENV:-/dev/null}"
+
+# Optional extra one-run keys for jobs that make more checks than one key's allowance covers.
+EXTRA=""
+for i in $(seq 1 "${GATEWAY_EXTRA_KEYS:-0}"); do
+  K="$(curl -sf -X POST "http://127.0.0.1:${PORT}/v1/accounts/register" \
+    -H "X-Beta-Invite: ${INVITE}" -H "content-type: application/json" \
+    -d "{\"channel\":\"mcp\",\"install_fingerprint\":\"noticer-live-github-actions-${i}\"}" \
+    | python -c 'import json,sys; print(json.load(sys.stdin)["api_key"])' || true)"
+  if [ -n "${K}" ]; then echo "::add-mask::${K}"; EXTRA="${EXTRA:+${EXTRA},}${K}"; fi
+done
+if [ -n "${EXTRA}" ]; then echo "NOTICER_API_KEYS_EXTRA=${EXTRA}" >> "${GITHUB_ENV:-/dev/null}"; fi
 echo "Gateway is up on port ${PORT} with a one-run key."

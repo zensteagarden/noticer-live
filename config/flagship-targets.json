@@ -1,0 +1,211 @@
+{
+  "note": "Each target pairs a public status page (Statuspage JSON) with a live public endpoint. expect lists the HTTP statuses that mean the endpoint is up; 401 means an API is answering and asking for a key.",
+  "targets": [
+    {
+      "name": "OpenAI API",
+      "status_url": "https://status.openai.com/api/v2/status.json",
+      "live_url": "https://api.openai.com/v1/models",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "Anthropic API",
+      "status_url": "https://status.anthropic.com/api/v2/status.json",
+      "live_url": "https://api.anthropic.com/v1/models",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "Cohere API",
+      "status_url": "https://status.cohere.com/api/v2/status.json",
+      "live_url": "https://api.cohere.com/v1/models",
+      "expect": [
+        200,
+        401
+      ]
+    },
+    {
+      "name": "Replicate API",
+      "status_url": "https://www.replicatestatus.com/api/v2/status.json",
+      "live_url": "https://api.replicate.com/v1/models",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "Groq API",
+      "status_url": "https://groqstatus.com/api/v2/status.json",
+      "live_url": "https://api.groq.com/openai/v1/models",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "ElevenLabs API",
+      "status_url": "https://status.elevenlabs.io/api/v2/status.json",
+      "live_url": "https://api.elevenlabs.io/v1/models",
+      "expect": [
+        200,
+        401
+      ]
+    },
+    {
+      "name": "Pinecone API",
+      "status_url": "https://status.pinecone.io/api/v2/status.json",
+      "live_url": "https://api.pinecone.io/indexes",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "GitHub API",
+      "status_url": "https://www.githubstatus.com/api/v2/status.json",
+      "live_url": "https://api.github.com/zen",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "Vercel API",
+      "status_url": "https://www.vercel-status.com/api/v2/status.json",
+      "live_url": "https://api.vercel.com/v2/user",
+      "expect": [
+        401,
+        403
+      ]
+    },
+    {
+      "name": "Cloudflare API",
+      "status_url": "https://www.cloudflarestatus.com/api/v2/status.json",
+      "live_url": "https://api.cloudflare.com/client/v4/ips",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "Netlify",
+      "status_url": "https://www.netlifystatus.com/api/v2/status.json",
+      "live_url": "https://www.netlify.com/",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "Supabase Docs",
+      "status_url": "https://status.supabase.com/api/v2/status.json",
+      "live_url": "https://supabase.com/docs",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "Render API",
+      "status_url": "https://status.render.com/api/v2/status.json",
+      "live_url": "https://api.render.com/v1/services",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "DigitalOcean API",
+      "status_url": "https://status.digitalocean.com/api/v2/status.json",
+      "live_url": "https://api.digitalocean.com/v2/account",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "npm Registry",
+      "status_url": "https://status.npmjs.org/api/v2/status.json",
+      "live_url": "https://registry.npmjs.org/-/ping",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "PyPI",
+      "status_url": "https://status.python.org/api/v2/status.json",
+      "live_url": "https://pypi.org/simple/pip/",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "CircleCI API",
+      "status_url": "https://status.circleci.com/api/v2/status.json",
+      "live_url": "https://circleci.com/api/v2/me",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "Sentry API",
+      "status_url": "https://status.sentry.io/api/v2/status.json",
+      "live_url": "https://sentry.io/api/0/",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "Datadog API",
+      "status_url": "https://status.datadoghq.com/api/v2/status.json",
+      "live_url": "https://api.datadoghq.com/api/v1/validate",
+      "expect": [
+        401,
+        403
+      ]
+    },
+    {
+      "name": "Twilio API",
+      "status_url": "https://status.twilio.com/api/v2/status.json",
+      "live_url": "https://api.twilio.com/2010-04-01",
+      "expect": [
+        200,
+        401
+      ]
+    },
+    {
+      "name": "SendGrid API",
+      "status_url": "https://status.sendgrid.com/api/v2/status.json",
+      "live_url": "https://api.sendgrid.com/v3/user/profile",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "Discord API",
+      "status_url": "https://discordstatus.com/api/v2/status.json",
+      "live_url": "https://discord.com/api/v10/gateway",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "name": "Figma API",
+      "status_url": "https://status.figma.com/api/v2/status.json",
+      "live_url": "https://api.figma.com/v1/me",
+      "expect": [
+        401,
+        403
+      ]
+    },
+    {
+      "name": "Notion API",
+      "status_url": "https://www.notion-status.com/api/v2/status.json",
+      "live_url": "https://api.notion.com/v1/users",
+      "expect": [
+        401
+      ]
+    },
+    {
+      "name": "Bitbucket API",
+      "status_url": "https://bitbucket.status.atlassian.com/api/v2/status.json",
+      "live_url": "https://api.bitbucket.org/2.0/repositories?pagelen=1",
+      "expect": [
+        200
+      ]
+    }
+  ]
+}
