@@ -27,10 +27,11 @@
       ]
     },
     {
-      "name": "Replicate API",
-      "status_url": "https://www.replicatestatus.com/api/v2/status.json",
-      "live_url": "https://api.replicate.com/v1/models",
+      "name": "Dropbox API",
+      "status_url": "https://status.dropbox.com/api/v2/status.json",
+      "live_url": "https://api.dropboxapi.com/2/check/user",
       "expect": [
+        400,
         401
       ]
     },
@@ -45,7 +46,7 @@
     {
       "name": "ElevenLabs API",
       "status_url": "https://status.elevenlabs.io/api/v2/status.json",
-      "live_url": "https://api.elevenlabs.io/v1/models",
+      "live_url": "https://api.elevenlabs.io/v1/voices",
       "expect": [
         200,
         401
@@ -149,12 +150,11 @@
       ]
     },
     {
-      "name": "Datadog API",
-      "status_url": "https://status.datadoghq.com/api/v2/status.json",
-      "live_url": "https://api.datadoghq.com/api/v1/validate",
+      "name": "Zoom API",
+      "status_url": "https://status.zoom.us/api/v2/status.json",
+      "live_url": "https://api.zoom.us/v2/users/me",
       "expect": [
-        401,
-        403
+        401
       ]
     },
     {
@@ -202,7 +202,7 @@
     {
       "name": "Bitbucket API",
       "status_url": "https://bitbucket.status.atlassian.com/api/v2/status.json",
-      "live_url": "https://api.bitbucket.org/2.0/repositories?pagelen=1",
+      "live_url": "https://api.bitbucket.org/2.0/repositories/atlassian?pagelen=1",
       "expect": [
         200
       ]

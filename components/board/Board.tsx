@@ -450,7 +450,7 @@ function Stream({
                 tabIndex={sel || (!selectedId && r === rows[0]) ? 0 : -1}
                 onClick={() => onSelect(r.id)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(r.id); } }}
-                className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[#F1F5F9] py-4 pl-6 pr-6 text-[15px] last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0F172A] md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,1fr)_7.5rem_4.5rem_9.5rem] ${sel ? "bg-[#F8FAFC] shadow-[inset_3px_0_0_#E5C158]" : "hover:bg-[#FAFAFA]"}`}
+                className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[#F1F5F9] py-4 pl-6 pr-6 text-[15px] last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0F172A] md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,1fr)_7.5rem_4.5rem_10.5rem] ${sel ? "bg-[#F8FAFC] shadow-[inset_3px_0_0_#E5C158]" : "hover:bg-[#FAFAFA]"}`}
               >
                 <span className="truncate font-semibold">{r.workflow_name}</span>
                 <span className="truncate text-[#334155] max-md:col-span-2 max-md:row-start-2 max-md:text-[13px]" title={r.target_url}>{shortTarget(r)}</span>
@@ -459,7 +459,7 @@ function Stream({
                   <span className={`inline-block rounded px-2 py-0.5 text-[12px] font-bold tracking-[0.03em] ${VERDICT_STYLE[r.verdict]}`}>{r.verdict}</span>
                 </span>
                 <span className="hidden text-right tabular-nums text-[#334155] md:block">{r.latency_ms != null ? `${r.latency_ms}ms` : "–"}</span>
-                <span className="hidden text-right tabular-nums text-[#334155] md:block">{stamp(r.created_at)}</span>
+                <span className="hidden whitespace-nowrap text-right text-[14px] tabular-nums text-[#334155] md:block">{stamp(r.created_at)}</span>
               </div>
             );
           })}
