@@ -26,7 +26,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/gate/[to
   }
   const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
   const email = str(data.email ?? data.Email ?? data.email_address).trim().slice(0, 254);
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "email is not an email address." }, 400);
+  // A badly typed email is still recorded, never refused: a gate must not stop the customer's Zap.
+  // The check reports it as a record HubSpot could not take.
+  const emailValid = !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   let out: { id?: string; error?: string };
   try {
     out = await rpc("watch_gate_ingest", { p_ingest_sha256: h, p_email: email || null, p_run_ref: str(data.run ?? data.run_ref).slice(0, 200) || null, p_reported: str(data.reported).slice(0, 40) || null });
@@ -36,5 +38,5 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/gate/[to
   if (out.error === "bad_gate") return json({ error: "Unknown gate." }, 404);
   if (out.error === "backlog") return json({ error: "This gate has too many unchecked records." }, 429);
   // Zapier shows this in the step's output, next to its own green tick.
-  return json({ recorded: true, id: out.id, email_received: Boolean(email), next: "Noticer checks HubSpot for this contact in a few minutes." });
+  return json({ recorded: true, id: out.id, email_received: Boolean(email), ...(emailValid ? {} : { email_looks_wrong: true }), next: "Noticer checks HubSpot for this contact in a few minutes." });
 }

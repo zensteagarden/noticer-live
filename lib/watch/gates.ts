@@ -67,7 +67,8 @@ export async function hubspotVerify(token: string): Promise<{ hub_id: string; hi
 /** Look a contact up by email. Reads the record directly, so it does not wait for the search index. */
 async function contactByEmail(token: string, email: string): Promise<{ id: string; email: string | null } | null> {
   const r = await hs(token, `/crm/v3/objects/contacts/${encodeURIComponent(email)}?idProperty=email&properties=email`);
-  if (r.status === 404) return null;
+  // 404: no such contact. 400: HubSpot cannot even read the address (a typo), so it cannot hold it either.
+  if (r.status === 404 || r.status === 400) return null;
   if (r.status === 401 || r.status === 403) throw new DestinationError("HubSpot refused the token.", r.status);
   if (r.status === 429) throw new DestinationError("HubSpot asked Noticer to slow down.", 429);
   if (!r.ok) throw new DestinationError(`HubSpot answered HTTP ${r.status}.`, r.status);
@@ -329,6 +330,8 @@ export async function judgeGate(gate: GateInfo, events: GateEvent[], token: stri
 
   const problems: string[] = [];
   if (missing) problems.push(`Form received ${events.length}, CRM has ${found}. ${plural(missing, "contact")} never reached HubSpot while the Zap reported success.`);
+  const malformed = events.filter((e) => e.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email) && results.find((r) => r.id === e.id)?.outcome === "missing").length;
+  if (malformed) problems.push(`${malformed} of them had an email that is not a valid address, so HubSpot could not take it.`);
   if (noEmail) {
     problems.push(`${plural(noEmail, "record")} reached the gate with an empty email: the form field the Zap maps may have been renamed.`);
     if (blank.total) problems.push(`HubSpot shows ${plural(blank.total, "contact")} created without an email in this window.`);
