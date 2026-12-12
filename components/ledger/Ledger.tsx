@@ -6,6 +6,8 @@
 //             and signed by the private kernel.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, supabase } from "@/components/watch/client";
+import { Slip } from "@/components/receipt/Slip";
+import { clockIn, dateIn, fixLabel, headline, slipOf, type Slip as SlipT } from "@/lib/receipt/model";
 import "./ledger.css";
 
 type Verdict = "PROVED" | "INCONCLUSIVE" | "DISPROVED";
@@ -33,6 +35,9 @@ type Stats = { verified_24h?: number; services?: number; disproved_24h?: number 
 /** One of the agency's own runs, from /api/agency/feed. */
 type Claim = {
   id: string;
+  public_id: string;
+  flow_id: string;
+  alerted_at: string | null;
   kind: "run" | "missed";
   claimed_count: number | null;
   record_id: string | null;
@@ -52,11 +57,14 @@ type Claim = {
 type AgencyFeed = {
   plan: "free" | "solo" | "agency" | "scale";
   brand_name: string | null;
+  brand_logo_url?: string | null;
   alerts?: { email: string };
   limits: { checks: number; clients: number };
   usage?: { checks: number };
   clients: { id: string; name: string; share_token: string }[];
+  flows: { id: string; expected_every_minutes: number | null; expected_min: number | null; expected_max: number | null }[];
   claims: Claim[];
+  badge_id?: string | null;
 };
 
 /** What one ledger row needs, whichever mode it came from. */
@@ -72,6 +80,10 @@ type Item = {
   extra?: string;
   sig: { kind: "verify"; hash: string; signature: string } | { kind: "kernel"; receiptId: string } | { kind: "none" };
   raw: unknown;
+  /** Agency runs only: the receipt slip, the client label, and when a caught failure was fixed. */
+  slip?: SlipT;
+  client?: string;
+  fixedAt?: string | null;
 };
 
 const V_OF: Record<Verdict, V> = { PROVED: "ok", INCONCLUSIVE: "mid", DISPROVED: "bad" };
@@ -167,7 +179,8 @@ function claimResult(c: Claim) {
   if (c.record_id) return "Record claimed";
   return "Run reported";
 }
-function fromClaim(c: Claim): Item {
+type FlowCfg = AgencyFeed["flows"][number];
+function fromClaim(c: Claim, flow?: FlowCfg, fixedAt?: string | null): Item {
   const v = V_OF[c.verdict];
   const kv: [string, string][] = [
     ["Reference", c.receipt_id ? c.receipt_id.slice(0, 12) : c.id.slice(0, 8)],
@@ -191,7 +204,22 @@ function fromClaim(c: Claim): Item {
     note: c.finding,
     sig: c.receipt_id ? { kind: "kernel", receiptId: c.receipt_id } : { kind: "none" },
     raw,
+    slip: c.public_id ? slipOf({ ...c, expected_every_minutes: flow?.expected_every_minutes, expected_min: flow?.expected_min, expected_max: flow?.expected_max, fixed_at: fixedAt ?? null }) : undefined,
+    client: c.client,
+    fixedAt: fixedAt ?? null,
   };
+}
+
+/** Each caught failure's fix: the first verified run on the same workflow after it. */
+function itemsOf(feed: AgencyFeed): Item[] {
+  const flows = new Map((feed.flows ?? []).map((f) => [f.id, f]));
+  const byTime = [...feed.claims].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return feed.claims.map((c) => {
+    const fix = c.verdict === "DISPROVED"
+      ? byTime.find((n) => n.flow_id === c.flow_id && n.kind === "run" && n.verdict === "PROVED" && n.created_at > c.created_at)?.created_at ?? null
+      : null;
+    return fromClaim(c, flows.get(c.flow_id), fix);
+  });
 }
 
 export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
@@ -211,7 +239,14 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
   const [layout, setLayout] = useState<"center" | "side">("center");
   const [sig, setSig] = useState<"checking" | "valid" | "invalid" | "unknown">("checking");
   const [toast, setToast] = useState("");
+  const [client, setClient] = useState<string | null>(null); // client chip
+  const [openGreen, setOpenGreen] = useState(false);
+  const [openEarlier, setOpenEarlier] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [fmt, setFmt] = useState<"img" | "pdf" | "link">("img");
   const listRef = useRef<HTMLDivElement>(null);
+  const sheetOpen = useRef(false);
+  useEffect(() => { sheetOpen.current = sheet; }, [sheet]);
   const rcRef = useRef<HTMLDivElement>(null);
 
   // Preferences and deep links from the address bar.
@@ -235,7 +270,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
       const { data } = await supabase().auth.getSession();
       setEmail(data.session?.user.email ?? r.data.alerts?.email ?? "");
       setFeed(r.data);
-      setItems(r.data.claims.map(fromClaim));
+      setItems(itemsOf(r.data));
       setFailed(false);
       setNow(Date.now());
       return;
@@ -274,6 +309,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setMenuOpen(false);
+      if (sheetOpen.current) { setSheet(false); return; }
       setStack((s) => (s > 0 ? ((s - 1) as 0 | 1) : 0));
     };
     document.addEventListener("click", close);
@@ -317,6 +353,34 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
       done("Could not copy");
     }
   }
+  function flash(m: string) { setToast(m); setTimeout(() => setToast(""), 1600); }
+  function openSheet(it: Item) {
+    setFmt(it.v === "bad" ? "img" : "link");
+    setSheet(true);
+  }
+  const sheetUrl = cur?.slip ? `${typeof window !== "undefined" ? window.location.origin : ""}/r/${cur.slip.id}` : "";
+  function copyLink() {
+    navigator.clipboard?.writeText(sheetUrl).then(() => flash("Link copied"), () => flash("Could not copy"));
+  }
+  async function shareNow() {
+    if (!cur?.slip) return;
+    const title = headline(cur.slip);
+    const text = `${title}. ${cur.slip.workflow} for ${cur.slip.client}.`;
+    if (navigator.share) {
+      try {
+        if (fmt === "img") {
+          const blob = await fetch(`/r/${cur.slip.id}/image`).then((r) => r.blob());
+          const file = new File([blob], `noticer-receipt-${cur.slip.id}.png`, { type: "image/png" });
+          if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title, text }); return; }
+        }
+        await navigator.share({ title, text, url: sheetUrl });
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return;
+      }
+    }
+    copyLink();
+  }
   async function signOut() {
     await supabase().auth.signOut().catch(() => null);
     window.location.replace("/");
@@ -328,6 +392,8 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
     ? `Showing ${NAME[filter]}`
     : !items
     ? "Loading"
+    : mine && client
+    ? (() => { const n = (items ?? []).filter((r) => r.client === client && dayGroup(r.created_at, now) === "Today").length; return `${client} · ${n} ${n === 1 ? "run" : "runs"} today`; })()
     : mine
     ? `${feed?.brand_name || "Your workflows"} · ${used.toLocaleString()} checked this month`
     : `Live public audit · ${(stats.verified_24h ?? items.length).toLocaleString()} checked today`;
@@ -346,6 +412,65 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
         <br />
         <a href="/app/agency">Set up your first workflow</a>
       </div>
+    );
+  } else if (mine && filter === "all") {
+    const mineRows = shown.filter((r) => !client || r.client === client);
+    const today = (r: Item) => dayGroup(r.created_at, now) === "Today";
+    const caught = mineRows.filter((r) => today(r) && r.v !== "ok");
+    const green = mineRows.filter((r) => today(r) && r.v === "ok");
+    const older = mineRows.filter((r) => !today(r));
+    const olderCaught = older.filter((r) => r.v !== "ok");
+    const olderGreen = older.filter((r) => r.v === "ok");
+    const row = (r: Item) => (
+      <button className="row" type="button" key={r.key} onClick={() => openReceipt(r)}>
+        <span className="mk"><Mark v={r.v} /></span>
+        <span>
+          <b>{r.title}</b>
+          <span className="s">
+            {r.fixedAt && <><span className="fx">Fixed {clock(r.fixedAt)}</span> · </>}
+            {!client && r.client ? `${r.client} · ` : ""}
+            {today(r) ? clock(r.created_at) : `${dayGroup(r.created_at, now) === "Yesterday" ? "Yesterday" : new Date(r.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${clock(r.created_at)}`}
+          </span>
+        </span>
+        {r.slip ? (
+          <span className="sf"><span className="v">{r.slip.said.value}<span className="a">→</span><span className={`f ${r.v}`}>{r.slip.found.value}</span></span>said → found</span>
+        ) : <span />}
+        <Chev />
+      </button>
+    );
+    const fold = (n: number, label: string, open: boolean, toggle: () => void) => (
+      <button className="fold" type="button" aria-expanded={open} onClick={toggle}>
+        <span className="mk"><Mark v="ok" /></span>
+        <span><b>{n.toLocaleString()} {n === 1 ? "run" : "runs"} proved {label}</b><span className="s">{client ?? "All clients"}</span></span>
+        <span className="tw">{open ? "Hide" : "Show"}</span>
+      </button>
+    );
+    list = (
+      <>
+        <div className="sec2"><span>Caught today</span><span>{caught.length}</span></div>
+        {caught.length
+          ? <div className="grp">{caught.map(row)}</div>
+          : <div className="calm">Nothing caught today{client ? ` for ${client}` : ""}.</div>}
+        <div className="sec2"><span>Proved today</span><span /></div>
+        {green.length ? (
+          <div className="grp">
+            {fold(green.length, "today", openGreen, () => setOpenGreen((o) => !o))}
+            {openGreen && green.map(row)}
+          </div>
+        ) : <div className="calm">No runs proved yet today{client ? ` for ${client}` : ""}.</div>}
+        {older.length > 0 && (
+          <>
+            <div className="sec2"><span>Earlier</span><span>{olderCaught.length ? `${olderCaught.length} caught` : ""}</span></div>
+            {olderCaught.length > 0 && <div className="grp">{olderCaught.map(row)}</div>}
+            {olderGreen.length > 0 && (
+              <div className="grp">
+                {fold(olderGreen.length, "earlier", openEarlier, () => setOpenEarlier((o) => !o))}
+                {openEarlier && olderGreen.map(row)}
+              </div>
+            )}
+          </>
+        )}
+      </>
     );
   } else if (filter === "all") {
     let last = "";
@@ -383,6 +508,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
   const v = cur ? cur.v : "ok";
   const fOn = filter !== "all";
   const pct = feed ? used / Math.max(1, feed.limits.checks) : 0;
+  const white = feed?.plan === "agency" || feed?.plan === "scale";
 
   return (
     <div className="nl" data-theme={theme}>
@@ -447,6 +573,14 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                     </button>
                   ))}
                 </div>
+                {mine && filter === "all" && feed && feed.clients.length > 1 && (
+                  <div className="chips" role="group" aria-label="Client">
+                    <button type="button" aria-pressed={!client} onClick={() => setClient(null)}>All clients</button>
+                    {feed.clients.map((c) => (
+                      <button type="button" key={c.id} aria-pressed={client === c.name} onClick={() => setClient(c.name)}>{c.name}</button>
+                    ))}
+                  </div>
+                )}
                 <div className="scroll" ref={listRef}>{list}</div>
               </section>
 
@@ -457,12 +591,27 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                   <span className="t">Receipt</span><span />
                 </div>
                 <div className="scroll" ref={rcRef}>
-                  {cur && (
+                  {cur && mine && cur.slip && cur.v === "bad" ? (
+                    <div className="rc star">
+                      <Slip s={cur.slip} signedHref={cur.sig.kind === "kernel" ? `/receipts/${cur.sig.receiptId}` : undefined} />
+                      {cur.slip.alertedAt && (
+                        <p className="auto"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#34C759" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>Sent with the {clock(cur.slip.alertedAt)} alert</p>
+                      )}
+                      <button className="pbtn" type="button" onClick={() => openSheet(cur)}><ShareIcon />Send receipt to {cur.client}</button>
+                      <button className="rawbtn" type="button" onClick={() => setStack(2)}>View raw JSON</button>
+                    </div>
+                  ) : cur && (
                     <div className="rc">
                       {layout === "center" ? (
                         <div className="hero-c"><span className="mk"><Mark v={v} size={84} /></span><h2>{NAME[v]}</h2><p>{SUB[v]}</p></div>
                       ) : (
                         <div className="hero-s"><div><h2 style={{ color: COL[v] }}>{NAME[v]}</h2><p>{SUB[v]}</p></div><span className="mk"><Mark v={v} size={40} /></span></div>
+                      )}
+                      {mine && cur.slip && (
+                        <div className="vs">
+                          <div><span>{cur.slip.said.label}</span><b>{cur.slip.said.value}</b><small>{cur.slip.said.unit}</small></div>
+                          <div className={`f ${cur.v}`}><span>{cur.slip.found.label}</span><b>{cur.slip.found.value}</b><small>{cur.slip.found.unit}</small></div>
+                        </div>
                       )}
                       <div className="kv">
                         {cur.kv.map(([k, val], i) => (
@@ -480,6 +629,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                             : sig === "checking" ? <span>Checking…</span> : <span>Can&apos;t check right now</span>}
                         </div>
                       </div>
+                      {mine && cur.slip && <button className="pbtn" type="button" onClick={() => openSheet(cur)}><ShareIcon />Send proof to {cur.client}</button>}
                       <button className="rawbtn" type="button" onClick={() => setStack(2)}>View raw JSON</button>
                     </div>
                   )}
@@ -517,6 +667,22 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                           </div>
                         </>
                       )}
+                      {feed?.badge_id && (
+                        <>
+                          <div className="ghead">Verified by Noticer badge</div>
+                          <div className="badgebox">
+                            <div className="site" aria-hidden="true">
+                              <p>Your website</p><div className="ln" style={{ width: "80%" }} /><div className="ln" style={{ width: "60%" }} />
+                              <a className="vbadge" href={`/a/${feed.badge_id}`} target="_blank" rel="noreferrer">
+                                <Shield16 /><span><b>Verified by Noticer</b><span>{used > 0 ? `${used.toLocaleString()} runs checked this month` : "Every automation checked"}</span></span>
+                              </a>
+                            </div>
+                            <div className="code">{badgeCode(feed.badge_id)}</div>
+                            <button className="copy" type="button" onClick={() => navigator.clipboard?.writeText(badgeCode(feed.badge_id!)).then(() => flash("Badge code copied"), () => flash("Could not copy"))}>Copy badge code</button>
+                          </div>
+                          <p className="gfoot">The badge shows a live count and links to <a href={`/a/${feed.badge_id}`} target="_blank" rel="noreferrer" style={{ color: "var(--blue)", textDecoration: "none" }}>your public proof page</a> with your proof rate. It never shows client names.</p>
+                        </>
+                      )}
                       <div className="ghead">Account</div>
                       <div className="grp">
                         <a href="/app/agency">Setup, keys and Slack alerts<Chev /></a>
@@ -551,8 +717,67 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                       : "Every row is a real check with a real signed receipt. Noticer checks 25 public services every 15 minutes."}
                   </p>
                 </div>
+                <div className={`toast${toast && tab === "p" ? " on" : ""}`} role="status">{tab === "p" ? toast : ""}</div>
               </section>
             </div>
+            {mine && (
+              <>
+                <div className={`scrim${sheet ? " on" : ""}`} onClick={() => setSheet(false)} />
+                <div className={`sheet${sheet ? " on" : ""}`} role="dialog" aria-modal="true" aria-label={cur?.v === "bad" ? "Send receipt" : "Send proof"}>
+                  <div className="grab" />
+                  <div className="shead"><span /><span className="t">{cur?.v === "bad" ? "Send receipt" : "Send proof"}</span><button className="done" type="button" onClick={() => setSheet(false)}>Done</button></div>
+                  {cur?.slip && (
+                    <div className="sbody">
+                      <div className="seg" role="group" aria-label="Format">
+                        {([["img", "Image"], ["pdf", "PDF"], ["link", "Link"]] as const).map(([k, l]) => (
+                          <button key={k} type="button" aria-pressed={fmt === k} onClick={() => setFmt(k)}>{l}</button>
+                        ))}
+                      </div>
+                      <div className="fmtbox">
+                        {fmt === "img" && <Slip s={cur.slip} />}
+                        {fmt === "pdf" && (
+                          <div className="pdfpage">
+                            <div className="lh">
+                              {white && feed?.brand_name
+                                ? <b>{feed.brand_logo_url?.startsWith("https://") ? <img src={feed.brand_logo_url} alt="" /> : <i>{feed.brand_name.charAt(0).toUpperCase()}</i>}{feed.brand_name}</b>
+                                : <b><i style={{ background: "#007AFF" }}>N</i>Noticer</b>}
+                              <span>{cur.v === "bad" ? "Failure receipt" : "Proof of work"}</span>
+                            </div>
+                            <h4>Prepared for {cur.slip.client}</h4>
+                            <p className="pp">
+                              {cur.v === "bad"
+                                ? `On ${dateIn(cur.slip.at)} at ${clockIn(cur.slip.at)}, one run of ${cur.slip.workflow} reported success but the work was not there. Noticer caught it${cur.slip.fixMinutes !== null ? ` and the fix was verified within ${fixLabel(cur.slip.fixMinutes)}` : ""}.`
+                                : `On ${dateIn(cur.slip.at)} at ${clockIn(cur.slip.at)}, ${cur.slip.workflow} reported a run and Noticer checked it independently.`}
+                            </p>
+                            <Slip s={cur.slip} />
+                            <div className="ft"><span>Checked and signed by Noticer</span><span>Page 1 of 1</span></div>
+                          </div>
+                        )}
+                        {fmt === "link" && (
+                          <div className="chat">
+                            <p className="who">Message to {cur.slip.client}</p>
+                            <p className="bub">{cur.v === "bad" ? `Heads up: our monitoring caught a problem with ${cur.slip.workflow}${cur.slip.fixMinutes !== null ? " and we fixed it" : " and we are on it"}. Receipt here:` : `${cur.slip.workflow} ran and was checked independently. Proof here:`}</p>
+                            <div className="lp"><div className="img"><Slip s={cur.slip} /></div><div className="meta"><b>{headline(cur.slip)}</b><span>{sheetUrl.replace(/^https?:\/\//, "").split("/")[0] || "noticer.io"}</span></div></div>
+                          </div>
+                        )}
+                      </div>
+                      <div className="acts">
+                        {fmt === "img" && <a href={`/r/${cur.slip.id}/image?download=1`} download={`noticer-receipt-${cur.slip.id}.png`}>Save image</a>}
+                        {fmt === "pdf" && <a href={`/r/${cur.slip.id}?print=1`} target="_blank" rel="noreferrer">Save PDF</a>}
+                        {fmt === "link" && <button type="button" onClick={copyLink}>Copy link</button>}
+                        <button type="button" className="pri" onClick={shareNow}><ShareIcon />Share</button>
+                      </div>
+                      <p className="shnote">
+                        {cur.v === "bad"
+                          ? "Every caught failure gets this receipt by itself. The link goes out with the Slack alert and never shows other clients."
+                          : "The client sees only this run. No login, and no other client's runs."}
+                      </p>
+                    </div>
+                  )}
+                  <div className={`toast${toast && sheet ? " on" : ""}`} role="status">{sheet ? toast : ""}</div>
+                </div>
+              </>
+            )}
             <nav className="tabs" role="tablist">
               <button type="button" role="tab" aria-selected={tab === "n"} onClick={() => { setTab("n"); setMenuOpen(false); }}>
                 <svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="4" y="6" width="20" height="2.4" rx="1.2" /><rect x="4" y="12.8" width="20" height="2.4" rx="1.2" /><rect x="4" y="19.6" width="13" height="2.4" rx="1.2" /></svg>Notices
@@ -565,6 +790,23 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" /></svg>
+  );
+}
+
+function badgeCode(id: string) {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://noticer.io";
+  return `<script src="${origin}/badge.js" data-agency="${id}" async></script>`;
+}
+
+function Shield16() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l5.5 2v4.3c0 3.6-2.4 6.3-5.5 7.7C4.9 13.6 2.5 10.9 2.5 7.3V3z" fill="#34C759" /><path d="M5.3 8.1l1.9 1.9 3.6-3.8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
   );
 }
 

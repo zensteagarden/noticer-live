@@ -10,6 +10,11 @@ export interface Alert {
   client: string;
   email: string | null;
   slack: string | null;
+  /** This run's public receipt (/r/<id>). */
+  public_id?: string | null;
+  /** On "recovered": the caught failure this run fixed, and how long the fix took. */
+  caught_public_id?: string | null;
+  recovery_minutes?: number | null;
 }
 
 export interface AlertContext {
@@ -18,9 +23,17 @@ export interface AlertContext {
 }
 
 export async function sendAlert(a: Alert, c: AlertContext): Promise<void> {
-  const receipt = c.receiptId ? `${SITE_URL}/receipts/${c.receiptId}` : null;
-  const title = a.type === "problem" ? `Problem: ${a.client} · ${a.workflow}` : `Working again: ${a.client} · ${a.workflow}`;
-  const lines = [a.type === "problem" ? c.finding : `The latest run was verified. ${c.finding}`, receipt ? `Signed receipt: ${receipt}` : null, `Dashboard: ${SITE_URL}/app/agency`].filter(Boolean) as string[];
+  // The receipt link is the caught-failure receipt: on a problem, this run's; once fixed, the
+  // same receipt again, now showing the fix and how long it took.
+  const rid = a.type === "recovered" ? a.caught_public_id ?? a.public_id : a.public_id;
+  const receipt = rid ? `${SITE_URL}/r/${rid}` : c.receiptId ? `${SITE_URL}/receipts/${c.receiptId}` : null;
+  const fixed = a.type === "recovered" && a.recovery_minutes != null ? ` Fixed within ${a.recovery_minutes < 120 ? `${a.recovery_minutes} min` : `${Math.round(a.recovery_minutes / 60)} h`}.` : "";
+  const title = a.type === "problem" ? `Failure caught: ${a.client} · ${a.workflow}` : `Working again: ${a.client} · ${a.workflow}`;
+  const lines = [
+    a.type === "problem" ? c.finding : `The latest run was verified.${fixed} ${c.finding}`,
+    receipt ? `${a.type === "problem" ? "Receipt" : "Updated receipt"}: ${receipt}` : null,
+    `Dashboard: ${SITE_URL}/`,
+  ].filter(Boolean) as string[];
   const jobs: Promise<unknown>[] = [];
 
   if (a.slack && /^https:\/\/hooks\.slack\.com\/services\//.test(a.slack)) {

@@ -1,0 +1,23 @@
+.ap{min-height:100vh;background:#F2F2F7;color:#000;font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;padding:40px 16px 56px}
+.ap *{box-sizing:border-box}
+.ap h1,.ap h2,.ap p{margin:0}
+.ap-in{max-width:560px;margin:0 auto}
+.ap-ag{display:flex;align-items:center;gap:14px}
+.ap-ag img,.ap-ag i{width:56px;height:56px;border-radius:14px;flex:none;object-fit:contain;background:#fff;box-shadow:0 0 0 .5px rgba(60,60,67,.29)}
+.ap-ag i{background:#1C1C1E;color:#fff;font-style:normal;font-weight:700;font-size:24px;display:grid;place-items:center;box-shadow:none}
+.ap-ag h1{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.ap-ag p{font-size:15px;color:rgba(60,60,67,.6);margin-top:2px}
+.ap-seal{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:14px;padding:14px 16px;margin-top:22px;font-size:15px;color:#3C3C43;line-height:1.4}
+.ap-seal svg{width:28px;height:28px;flex:none}
+.ap-seal b{display:block;color:#000;font-size:17px;margin-bottom:2px}
+.ap h2{font-size:13px;font-weight:400;color:rgba(60,60,67,.6);text-transform:uppercase;letter-spacing:.02em;margin:28px 16px 8px}
+.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ap-grid div{background:#fff;border-radius:14px;padding:14px 16px}
+.ap-grid div.big{grid-column:1/-1}
+.ap-grid b{display:block;font-size:30px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ap-grid .big b{font-size:52px;color:#1E7F3A}
+.ap-grid span{font-size:14px;color:rgba(60,60,67,.6)}
+.ap-fine{font-size:13px;color:rgba(60,60,67,.6);margin:14px 16px 0;line-height:1.45}
+.ap-ft{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-top:36px;font-size:13px;color:rgba(60,60,67,.6)}
+.ap-ft a{display:flex;align-items:center;gap:8px;color:#000;font-weight:700;font-size:16px;text-decoration:none}
+.ap-ft svg{width:24px;height:24px}

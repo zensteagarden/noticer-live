@@ -168,3 +168,92 @@
 .nl .meter{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin:0 16px 22px}
 .nl .meter i{display:block;height:100%;border-radius:3px}
 .nl .kv a{color:var(--blue);text-decoration:none}
+/* 2026-12-12: caught receipts (designer's ledger upgrades): client chips, Caught today, said → found,
+   folded green runs, the receipt slip, and the Send receipt sheet. */
+.nl .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none;flex:none}
+.nl .chips::-webkit-scrollbar{display:none}
+.nl .chips button{border:0;background:var(--cell);border-radius:999px;padding:7px 14px;font-size:15px;white-space:nowrap;box-shadow:0 0 0 .5px var(--sep)}
+.nl .chips button[aria-pressed="true"]{background:var(--label);color:var(--bg);box-shadow:none}
+.nl .sec2{font-size:13px;color:var(--label-2);padding:14px 32px 6px;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.02em}
+.nl .grp .row{background:none;grid-template-columns:28px minmax(0,1fr) auto 8px;gap:12px;padding:11px 14px}
+.nl .grp .row::after{left:54px}
+.nl .grp .row:last-child::after{display:none}
+.nl .grp .row b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nl .grp .row .s{font-size:13.5px}
+.nl .grp>button.row{display:grid}
+.nl .sf{display:grid;justify-items:end;font-size:12px;color:var(--label-2);line-height:1.25;white-space:nowrap}
+.nl .sf .v{font-size:15px;font-weight:600;color:var(--label);font-variant-numeric:tabular-nums;margin:0}
+.nl .sf .f{color:var(--red)}
+.nl .sf .f.ok{color:var(--green)}.nl .sf .f.mid{color:var(--orange)}
+.nl .sf .a{color:var(--label-3);font-weight:400;margin:0 3px}
+.nl .grp>button.fold{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:13px 14px}
+.nl .fold b{font-weight:600;font-size:16px}
+.nl .fold .s{display:block;font-size:13.5px;color:var(--label-2);margin-top:1px}
+.nl .fold .tw{color:var(--blue);font-size:15px}
+.nl .fx{color:var(--green);font-weight:600}
+.nl .calm{margin:0 16px 22px;padding:22px 16px;text-align:center;color:var(--label-2);font-size:15px;background:var(--cell);border-radius:12px}
+.nl .vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.nl .vs div{background:var(--grouped);border-radius:14px;padding:14px 14px 12px;min-width:0}
+.nl .scr[data-theme="dark"] .vs div{background:var(--cell)}
+.nl .vs span{display:block;font-size:13px;color:var(--label-2)}
+.nl .vs b{display:block;font-size:30px;font-weight:700;letter-spacing:-.03em;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nl .vs small{display:block;font-size:13px;color:var(--label-2)}
+.nl .vs .f b{color:var(--red)}.nl .vs .f.ok b{color:var(--green)}.nl .vs .f.mid b{color:var(--orange)}
+.nl .pbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:18px;border:0;background:var(--blue);color:#fff;font-weight:600;font-size:17px;padding:15px;border-radius:14px}
+.nl .pbtn svg{width:20px;height:20px}
+.nl .pbtn:active{opacity:.8}
+.nl .rc.star{padding:18px 16px 24px;background:var(--grouped);min-height:100%}
+.nl .rc.star .ck-wrap{display:flex;justify-content:center}
+.nl .rc.star .ck{font-size:15.5px}
+.nl .auto{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;color:var(--label-2);margin-top:14px}
+.nl .auto svg{width:14px;height:14px}
+.nl .scrim{position:absolute;inset:0;background:rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s;z-index:50}
+.nl .scrim.on{opacity:1;pointer-events:auto}
+.nl .sheet{position:absolute;left:0;right:0;bottom:0;z-index:51;background:var(--grouped);border-radius:14px 14px 0 0;max-height:92%;display:flex;flex-direction:column;transform:translateY(102%);transition:transform .38s cubic-bezier(.3,.7,.2,1);visibility:hidden}
+.nl .scr[data-theme="dark"] .sheet{background:#1C1C1E}
+.nl .sheet.on{transform:none;visibility:visible}
+@media (prefers-reduced-motion:reduce){.nl .sheet{transition:none}}
+.nl .grab{width:36px;height:5px;border-radius:3px;background:var(--label-3);margin:6px auto 0;flex:none}
+.nl .shead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:2px 8px 2px 16px;height:46px;flex:none}
+.nl .shead .t{font-weight:600}
+.nl .done{justify-self:end;border:0;background:none;color:var(--blue);font-weight:600;font-size:17px;padding:8px}
+.nl .sbody{overflow:auto;padding:0 16px 22px}
+.nl .sheet .seg{width:auto;margin:2px 0 14px}
+.nl .fmtbox{background:#E5E5EA;border-radius:14px;padding:18px 12px;display:flex;justify-content:center;overflow:hidden}
+.nl .scr[data-theme="dark"] .fmtbox{background:#2C2C2E}
+.nl .fmtbox .ck{font-size:12.5px}
+.nl .pdfpage{background:#fff;color:#000;width:100%;max-width:300px;aspect-ratio:1/1.414;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.14);padding:16px 16px 10px;display:flex;flex-direction:column;overflow:hidden}
+.nl .pdfpage .lh{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:rgba(60,60,67,.6);border-bottom:.5px solid rgba(60,60,67,.29);padding-bottom:8px}
+.nl .pdfpage .lh b{display:flex;align-items:center;gap:6px;color:#000;font-size:11.5px}
+.nl .pdfpage .lh b i,.nl .pdfpage .lh b img{width:18px;height:18px;border-radius:5px;background:#1C1C1E;color:#fff;font-style:normal;font-size:9px;display:grid;place-items:center;object-fit:contain}
+.nl .pdfpage h4{margin:10px 0 2px;font-size:13px}
+.nl .pdfpage .pp{font-size:9.5px;color:rgba(60,60,67,.6);line-height:1.4}
+.nl .pdfpage .ck-wrap{display:flex;justify-content:center;margin-top:8px;filter:none}
+.nl .pdfpage .ck{font-size:7.6px;border:.5px solid rgba(60,60,67,.29);filter:none}
+.nl .pdfpage .ft{margin-top:auto;font-size:8.5px;color:rgba(60,60,67,.6);display:flex;justify-content:space-between}
+.nl .chat{background:#fff;color:#000;width:100%;border-radius:12px;padding:12px;display:grid;gap:6px}
+.nl .chat .who{font-size:11px;color:rgba(60,60,67,.6);text-align:center}
+.nl .bub{justify-self:end;max-width:78%;background:#007AFF;color:#fff;border-radius:18px;padding:8px 12px;font-size:15px;line-height:1.3}
+.nl .lp{justify-self:end;width:78%;border-radius:18px;overflow:hidden;background:#E9E9EB}
+.nl .lp .img{height:132px;background:#F2F2F7;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;padding-top:12px}
+.nl .lp .img .ck{font-size:7.4px}
+.nl .lp .meta{padding:8px 12px 10px}
+.nl .lp .meta b{display:block;font-size:13.5px;line-height:1.25}
+.nl .lp .meta span{font-size:12px;color:rgba(60,60,67,.6)}
+.nl .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.nl .acts button,.nl .acts a{border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:600;background:var(--cell);color:var(--blue);display:flex;align-items:center;justify-content:center;gap:7px;text-decoration:none}
+.nl .acts .pri{background:var(--blue);color:#fff}
+.nl .acts svg{width:18px;height:18px}
+.nl .shnote{font-size:13px;color:var(--label-2);margin-top:12px;line-height:1.4;text-align:center}
+.nl .sheet .toast{bottom:auto;top:-56px}
+.nl .badgebox{margin:0 16px 22px;background:var(--cell);border-radius:12px;padding:16px}
+.nl .badgebox .site{border:.5px solid var(--sep);border-radius:10px;padding:14px;background:#FAFAFB}
+.nl .scr[data-theme="dark"] .badgebox .site{background:#2C2C2E}
+.nl .badgebox .site p{font-size:12px;color:var(--label-2);line-height:1.5}
+.nl .badgebox .site .ln{height:7px;border-radius:4px;background:var(--fill);margin-top:7px}
+.nl .vbadge{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:#fff;border:.5px solid rgba(60,60,67,.29);border-radius:999px;padding:6px 12px 6px 7px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-decoration:none;color:#000!important}
+.nl .vbadge svg{width:22px;height:22px}
+.nl .vbadge b{font-size:13px;font-weight:600;display:block;line-height:1.1}
+.nl .vbadge span{font-size:11px;color:rgba(60,60,67,.6);display:block}
+.nl .code{margin-top:14px;font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace;background:var(--grouped);border-radius:8px;padding:10px;color:var(--label-2);word-break:break-all}
+.nl .copy{margin-top:10px;width:100%;border:0;background:rgba(0,122,255,.1);color:var(--blue);font-weight:600;font-size:15px;padding:11px;border-radius:10px}

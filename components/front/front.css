@@ -240,3 +240,33 @@
 html:has(.fd){scroll-behavior:smooth;background:#fff}
 @media (prefers-reduced-motion:reduce){html:has(.fd){scroll-behavior:auto}}
 html[data-signed-in] .fd.home{display:none}
+/* 2026-12-12: the caught receipt in the hero phone and "The receipt is the proof" section */
+.fd .pnav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:34px;padding:0 12px;font-size:13px;color:var(--blue);border-bottom:.5px solid rgba(60,60,67,.2)}
+.fd .pnav b{color:#000;font-weight:600}
+.fd .prc{position:absolute;left:0;right:0;top:80px;bottom:0;background:#F2F2F7;display:flex;justify-content:center;padding-top:14px}
+.fd .prc .ck{font-size:10.6px}
+.fd .rsec{background:#fff}
+.fd .trio{display:grid;grid-template-columns:1fr auto 1fr;gap:48px;align-items:center;max-width:1120px;margin:64px auto 0;padding:0 20px}
+.fd .trio figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:16px}
+.fd .trio figcaption{font-size:15px;color:var(--ink-2)}
+.fd .t-main .ck{font-size:17px}
+.fd .pdfpage{background:#fff;width:100%;max-width:300px;aspect-ratio:1/1.414;border-radius:4px;box-shadow:0 20px 40px -20px rgba(0,0,0,.3),0 0 0 1px rgba(0,0,0,.06);padding:16px 16px 10px;display:flex;flex-direction:column;overflow:hidden;text-align:left;transform:rotate(-3deg)}
+.fd .pdfpage .lh{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--ink-2);border-bottom:1px solid #E8E8ED;padding-bottom:8px}
+.fd .pdfpage .lh b{display:flex;align-items:center;gap:6px;color:#000;font-size:11.5px}
+.fd .pdfpage .lh b i{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#0F766E,#134E4A);color:#fff;font-style:normal;font-size:9px;display:grid;place-items:center}
+.fd .pdfpage h4{margin:10px 0 2px;font-size:13px}
+.fd .pdfpage .pp{font-size:9.5px;color:var(--ink-2);line-height:1.4;margin:0}
+.fd .pdfpage .ck-wrap{display:flex;justify-content:center;margin-top:8px;filter:none}
+.fd .pdfpage .ck{font-size:7.6px;border:1px solid #E8E8ED;filter:none}
+.fd .pdfpage .ft{margin-top:auto;font-size:8.5px;color:var(--ink-2);display:flex;justify-content:space-between}
+.fd .chat{background:#fff;width:100%;max-width:320px;border-radius:22px;padding:14px;display:grid;gap:6px;box-shadow:0 20px 40px -20px rgba(0,0,0,.3),0 0 0 1px rgba(0,0,0,.06);transform:rotate(2deg);text-align:left}
+.fd .chat .who{font-size:11px;color:var(--ink-2);text-align:center;margin:0}
+.fd .bub{justify-self:end;max-width:85%;background:#007AFF;color:#fff;border-radius:18px;padding:8px 12px;font-size:14px;line-height:1.3;letter-spacing:-.01em;margin:0}
+.fd .lp{justify-self:end;width:85%;border-radius:18px;overflow:hidden;background:#E9E9EB}
+.fd .lp .img{height:140px;background:#F2F2F7;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;padding-top:12px}
+.fd .lp .img .ck{font-size:7.6px}
+.fd .lp .meta{padding:8px 12px 10px}
+.fd .lp .meta b{display:block;font-size:13.5px;line-height:1.25}
+.fd .lp .meta span{font-size:12px;color:var(--ink-2)}
+@media (max-width:980px){.fd .trio{grid-template-columns:1fr 1fr;gap:32px 16px}.fd .t-main{grid-column:1/-1;order:-1}.fd .t-main .ck{font-size:15.5px}.fd .pdfpage,.fd .chat{transform:none}}
+@media (max-width:560px){.fd .trio{grid-template-columns:1fr}.fd .t-main .ck{font-size:15px}}
