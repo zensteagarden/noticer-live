@@ -1,0 +1,51 @@
+name: Staleness probe (research, manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full or sources"
+        default: "full"
+      recheck_socrata:
+        description: "comma list of domain/id to re-check"
+        default: ""
+  push:
+    branches: ["claude/project-thread-lyc235"]
+    paths: ["scripts/staleness/**", ".github/workflows/staleness-probe.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: staleness-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: claude/project-thread-lyc235
+      - name: Probe public feeds (read-only)
+        env:
+          PROBE_MODE: ${{ inputs.mode || 'full' }}
+          RECHECK_SOCRATA: ${{ inputs.recheck_socrata || '' }}
+        run: |
+          if [ -f scripts/staleness/recheck.txt ] && [ -z "$RECHECK_SOCRATA" ]; then export RECHECK_SOCRATA="$(tr -d '\n' < scripts/staleness/recheck.txt)"; fi
+          python3 scripts/staleness/probe.py /tmp/out.json
+      - name: Encrypt results (only the research key can read them)
+        run: |
+          ts=$(date -u +%Y%m%dT%H%M%SZ)
+          mkdir -p staleness-results
+          gzip -9 -c /tmp/out.json > /tmp/out.json.gz
+          openssl rand -hex 32 > /tmp/k
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/out.json.gz -out staleness-results/run-$ts.bin -pass file:/tmp/k
+          openssl pkeyutl -encrypt -pubin -inkey scripts/staleness/probe_pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k -out staleness-results/run-$ts.key
+          rm -f /tmp/k /tmp/out.json /tmp/out.json.gz
+          git config user.name "noticer-bot"
+          git config user.email "noticer-bot@users.noreply.github.com"
+          git add staleness-results
+          git commit -m "staleness probe results $ts [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin claude/project-thread-lyc235 && git push origin HEAD:claude/project-thread-lyc235 && break; sleep 5; done
