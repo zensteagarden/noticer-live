@@ -8,7 +8,7 @@
 //
 // Counts and record ids only. Fields that could carry personal data are refused.
 import { json, sha256 } from "@/lib/watch/api";
-import { sendAlert, sendUsageNotice, type Alert, type UsageNotice } from "@/lib/watch/alerts";
+import { alertAndRecord, sendUsageNotice, type Alert, type UsageNotice } from "@/lib/watch/alerts";
 import { judgeClaim, parseClaim, type Flow } from "@/lib/watch/claims";
 import { SITE_URL } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
@@ -57,14 +57,14 @@ export async function POST(request: Request) {
 
   const history = (prep.history ?? []).map(Number).filter(Number.isFinite);
   const j = await judgeClaim(c, prep.flow, history);
-  let row: { id?: string; created_at?: string; alert?: Alert; usage_notice?: UsageNotice } = {};
+  let row: { id?: string; public_id?: string; created_at?: string; alert?: Alert; usage_notice?: UsageNotice } = {};
   try {
     row = await rpc("watch_claim_record", { p_flow_id: prep.flow.id, p_claim: j.claim, p_receipt: j.receipt });
   } catch {
     return json({ error: "The run was judged but could not be stored. Retry in a minute." }, 503);
   }
   const receiptId = (j.receipt?.receipt_id as string | undefined) ?? null;
-  if (row.alert) await sendAlert(row.alert, { finding: j.claim.finding, receiptId });
+  if (row.alert) await alertAndRecord(row.alert, { finding: j.claim.finding, receiptId }, (id) => rpc("watch_claim_alerted", { p_public_id: id }));
   if (row.usage_notice) await sendUsageNotice(row.usage_notice);
   return json({
     id: row.id,
@@ -73,6 +73,8 @@ export async function POST(request: Request) {
     finding: j.claim.finding,
     receipt_id: receiptId,
     receipt_url: receiptId ? `${SITE_URL}/receipts/${receiptId}` : null,
+    // The readable receipt for people: said vs found, timeline, fix. Safe to send to the client.
+    proof_url: row.public_id ? `${SITE_URL}/r/${row.public_id}` : null,
     checked_at: row.created_at ?? new Date().toISOString(),
   });
 }

@@ -31,7 +31,8 @@ export default function Docs() {
 → { "verdict": "PROVED",
     "checks": { "on_time": true, "in_range": true, "outside": "none" },
     "finding": "Verified: 14 items claimed, inside the normal range ...",
-    "receipt_id": "…", "receipt_url": "https://noticer-live.vercel.app/receipts/…" }`}</pre>
+    "receipt_id": "…", "receipt_url": "https://noticer.io/receipts/…",
+    "proof_url": "https://noticer.io/r/…" }`}</pre>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-[#475569]">
           <li><code>client</code>, <code>workflow</code>: short labels (required). Created on first use.</li>
           <li><code>count</code> and/or <code>record_id</code>: what the run claims (at least one). Ids only, never names or emails.</li>

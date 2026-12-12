@@ -2,6 +2,8 @@
 // object per section. Every name and number in the product shots is labelled sample data.
 import { FrontEffects } from "./FrontEffects";
 import { PricingSection, SIGNUP } from "./Pricing";
+import { Slip } from "@/components/receipt/Slip";
+import { SAMPLE } from "@/lib/receipt/model";
 import "./front.css";
 
 type Mk = "ok" | "mid" | "bad" | "run";
@@ -137,30 +139,13 @@ export function FrontDoor() {
                     </span>
                     <div><b>#client-alerts<span>now</span></b><p>Noticer: Lead capture to CRM said 14 leads. Brightline Dental&apos;s CRM has 0.</p></div>
                   </div>
-                  <div className="lt"><b>Noticer</b><span>Northpeak Automation · sample</span></div>
-                  <div className="gh">Today</div>
-                  <div>
-                    {ROWS.map(([v, t, s, e], i) =>
-                      v === "catch" ? (
-                        <div className="r catch" id="catchRow" key={i}>
-                          <span className="m"><span className="was"><Mark v="run" /></span><span className="now"><Mark v="bad" /></span></span>
-                          <span><b>{t}</b><small><span className="a">{s} · n8n says success</span><span className="b">{s} · Slack alert sent</span></small></span>
-                          <em><span className="a">Checking…</span><span className="b">0 of 14</span></em>
-                        </div>
-                      ) : (
-                        <div className="r" key={i}><span className="m"><Mark v={v} /></span><span><b>{t}</b><small>{s}</small></span><em>{e}</em></div>
-                      ),
-                    )}
-                  </div>
-                  <div className="tabs">
-                    <span><svg viewBox="0 0 28 28"><rect x="4" y="6" width="20" height="2.4" rx="1.2" /><rect x="4" y="12.8" width="20" height="2.4" rx="1.2" /><rect x="4" y="19.6" width="13" height="2.4" rx="1.2" /></svg>Notices</span>
-                    <span><svg viewBox="0 0 28 28"><circle cx="14" cy="10" r="5" /><path d="M4.5 24c1.3-5 5-7.5 9.5-7.5s8.2 2.5 9.5 7.5z" /></svg>Profile</span>
-                  </div>
+                  <div className="pnav"><span>‹ Notices</span><b>Receipt</b><span /></div>
+                  <div className="prc"><Slip s={SAMPLE} tz="UTC" sample /></div>
                 </div>
               </div>
             </div>
           </div>
-          <p className="shotcap">Same ledger on desktop and phone. Sample data. <a href="/live">See the live public audit</a></p>
+          <p className="shotcap">The ledger on your desk. The receipt in your pocket. Sample data. <a href="/live">See the live public audit</a></p>
         </section>
 
         <section className="dark" id="catch">
@@ -175,39 +160,32 @@ export function FrontDoor() {
           </div>
         </section>
 
-        <section id="receipts">
-          <div className="split">
-            <div className="rv">
-              <p className="kick">Every run gets a receipt.</p>
-              <h2 className="h2" style={{ marginTop: 10 }}>Proof you can tap.</h2>
-              <p className="sub">Each check ends in one clear word, Proved, Inconclusive or Disproved, with the numbers behind it and a signature no one can quietly edit.</p>
-              <ul className="facts">
-                <li><b>Missing evidence never counts as a pass.</b>If Noticer can&apos;t see the result, it says Inconclusive, not Proved.</li>
-                <li><b>Only counts and record ids.</b>Noticer never logs in to your n8n, Make or Zapier account.</li>
-              </ul>
-            </div>
-            <div className="rv">
-              <div className="dev">
-                <div className="scr">
-                  <div className="isl" />
-                  <div className="sb"><span>11:02</span><i /></div>
-                  <div className="rc">
-                    <div className="nb"><span>‹ Notices</span><b>Receipt</b><span style={{ width: 56 }} /></div>
-                    <div className="hd"><Disproved /></div>
-                    <div className="kv">
-                      <div><span>Reference</span><span>R-73143</span></div>
-                      <div><span>Result</span><span>0 of 14 found</span></div>
-                      <div><span>Time</span><span>Today, 11:00</span></div>
-                      <div><span>Workflow</span><span>Lead capture to CRM</span></div>
-                      <div><span>Client</span><span>Brightline Dental</span></div>
-                      <div><span>Alert</span><span>Slack, 11:01</span></div>
-                      <div><span>Signature</span><span className="sig">Valid</span></div>
-                    </div>
-                    <span className="raw">View raw JSON</span>
-                  </div>
-                </div>
+        <section id="receipts" className="rsec">
+          <div className="wrap rv">
+            <p className="kick">Every catch comes with a receipt.</p>
+            <h2 className="h2" style={{ marginTop: 10 }}>The receipt is the proof.</h2>
+            <p className="sub">Made by itself the moment Noticer catches a failure, and sent with the alert. Said versus found, every timestamp, the fix, and a signature no one can quietly edit.</p>
+          </div>
+          <div className="trio rv">
+            <figure className="t-pdf">
+              <div className="pdfpage">
+                <div className="lh"><b><i>N</i>Northpeak Automation</b><span>Proof of work</span></div>
+                <h4>Prepared for Brightline Dental</h4>
+                <p className="pp">On 11 December one run reported success but delivered nothing. We caught it and fixed it within 22 minutes.</p>
+                <Slip s={SAMPLE} tz="UTC" />
+                <div className="ft"><span>Sample PDF</span><span>Page 1 of 1</span></div>
               </div>
-            </div>
+              <figcaption>As a PDF for the client</figcaption>
+            </figure>
+            <figure className="t-main"><Slip s={SAMPLE} tz="UTC" sample /><figcaption>As an image, ready to screenshot</figcaption></figure>
+            <figure className="t-link">
+              <div className="chat">
+                <p className="who">Message to Brightline Dental</p>
+                <p className="bub">Heads up: we caught a lead sync problem this morning and fixed it before it affected you.</p>
+                <div className="lp"><div className="img"><Slip s={SAMPLE} tz="UTC" /></div><div className="meta"><b>Failure caught and fixed in 22 minutes</b><span>noticer.io</span></div></div>
+              </div>
+              <figcaption>As a link with its own preview</figcaption>
+            </figure>
           </div>
         </section>
 

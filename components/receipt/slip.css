@@ -1,0 +1,35 @@
+/* the caught receipt: one white slip, sized in em so it scales anywhere (designer's mockup) */
+.ck{--r:#FF3B30;--g:#34C759;--l2:rgba(60,60,67,.6);--sp:rgba(60,60,67,.18);font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;width:22em;max-width:100%;background:#fff;color:#000;text-align:left;letter-spacing:-.01em;position:relative;padding:1.25em 1.25em 1.6em;border-radius:1em 1em 0 0;
+  -webkit-mask:radial-gradient(.5em at 50% 100%,#0000 98%,#000) 50% 100%/1em 100% repeat-x;mask:radial-gradient(.5em at 50% 100%,#0000 98%,#000) 50% 100%/1em 100% repeat-x;
+  filter:drop-shadow(0 .1em .15em rgba(0,0,0,.06));box-sizing:border-box}
+.ck *{box-sizing:border-box}
+.ck h3,.ck p{margin:0}
+.ck-wrap{filter:drop-shadow(0 1.2em 2em rgba(0,0,0,.12)) drop-shadow(0 .1em .2em rgba(0,0,0,.06))}
+.ck-top{display:flex;justify-content:space-between;align-items:center;font-size:.8em;color:var(--l2)}
+.ck-brand{display:flex;align-items:center;gap:.45em;font-weight:700;color:#000;font-size:1.1em}
+.ck-brand svg{width:1.35em;height:1.35em}
+.ck-hero{text-align:center;padding:1.1em 0 .9em}
+.ck-hero svg{width:3.4em;height:3.4em;display:block;margin:0 auto}
+.ck-hero h3{font-size:1.85em;font-weight:800;letter-spacing:-.025em;margin:.3em 0 0;line-height:1.1}
+.ck-hero p{font-size:.85em;color:var(--l2);margin:.25em 0 0}
+.ck-vs{display:grid;grid-template-columns:1fr 1fr;border-top:1px dashed var(--sp);border-bottom:1px dashed var(--sp)}
+.ck-vs>div{padding:.75em 0;min-width:0}
+.ck-vs>div+div{border-left:1px dashed var(--sp);padding-left:1em}
+.ck-vs span{display:block;font-size:.75em;color:var(--l2)}
+.ck-vs b{display:block;font-size:2.4em;font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-vs .f b{color:var(--r)}
+.ck-ok .ck-vs .f b{color:var(--g)}
+.ck-mid .ck-vs .f b{color:#FF9500}
+.ck-tl{list-style:none;margin:.9em 0 0;padding:0;display:grid;gap:.55em;font-size:.82em}
+.ck-tl li{display:grid;grid-template-columns:3.4em .7em 1fr;gap:.5em;align-items:start;line-height:1.35}
+.ck-tl time{font-variant-numeric:tabular-nums;color:var(--l2)}
+.ck-tl i{width:.6em;height:.6em;border-radius:50%;margin-top:.35em}
+.ck-rec{display:flex;justify-content:space-between;align-items:center;gap:.6em;margin-top:1em;padding:.7em .9em;border-radius:.8em;background:rgba(52,199,89,.1);color:#1E7F3A;font-size:.85em;font-weight:600}
+.ck-rec b{white-space:nowrap;font-size:1.25em;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ck-rec.open{background:rgba(255,149,0,.1);color:#A35A00}
+.ck-sig{display:flex;justify-content:space-between;gap:1em;align-items:center;margin-top:.95em;font-size:.72em;color:var(--l2)}
+.ck-sig .ok{display:inline-flex;align-items:center;gap:.35em;color:#1E7F3A;font-weight:600;text-decoration:none}
+.ck-sig svg{width:1.2em;height:1.2em}
+.ck-sig code{font:inherit;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.ck-link{margin-top:.5em;font-size:.72em;color:#007AFF}
+.ck-sample{font-size:.68em;color:var(--l2);text-align:center;margin-top:.8em}

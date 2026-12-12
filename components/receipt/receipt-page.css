@@ -1,0 +1,33 @@
+/* /r/<id>: the receipt on its own page, and the same page printed as a one-page PDF. */
+.rp{min-height:100vh;background:#F2F2F7;color:#000;font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;padding:28px 16px 48px}
+.rp *{box-sizing:border-box}
+.rp h1,.rp p{margin:0}
+.rp-page{max-width:520px;margin:0 auto}
+.rp-lh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:rgba(60,60,67,.6);border-bottom:.5px solid rgba(60,60,67,.29);padding-bottom:12px}
+.rp-lh b{display:flex;align-items:center;gap:9px;color:#000;font-size:16px;font-weight:700}
+.rp-lh b i,.rp-lh b img{width:30px;height:30px;border-radius:8px;background:#1C1C1E;color:#fff;font-style:normal;font-size:14px;display:grid;place-items:center;object-fit:contain}
+.rp-lh b img{background:#fff;box-shadow:0 0 0 .5px rgba(60,60,67,.29)}
+.rp-lh b i.n{background:#007AFF}
+.rp h1{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:18px}
+.rp-lead{font-size:15px;color:#3C3C43;margin-top:6px;line-height:1.45}
+.rp-slip{display:flex;justify-content:center;margin-top:22px}
+.rp-slip .ck{font-size:16.5px}
+@media (max-width:400px){.rp-slip .ck{font-size:15px}}
+.rp-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px auto 0;max-width:363px}
+.rp-acts button{border:0;border-radius:12px;padding:13px;font:600 16px/1.2 inherit;font-family:inherit;background:#fff;color:#007AFF;cursor:pointer}
+.rp-acts button.pri{background:#007AFF;color:#fff}
+.rp-acts button:active{opacity:.8}
+.rp-more{text-align:center;font-size:14px;color:rgba(60,60,67,.6);margin-top:16px}
+.rp-more a{color:#007AFF;text-decoration:none}
+.rp-ft{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:rgba(60,60,67,.6);margin-top:30px;border-top:.5px solid rgba(60,60,67,.29);padding-top:10px}
+.rp-toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,16px);background:rgba(30,30,32,.92);color:#fff;font-size:15px;padding:10px 16px;border-radius:12px;opacity:0;transition:all .2s;pointer-events:none}
+.rp-toast.on{opacity:1;transform:translate(-50%,0)}
+@media print{
+  @page{size:A4;margin:16mm}
+  .rp{background:#fff;padding:0;min-height:0}
+  .rp-acts,.rp-more,.rp-toast{display:none!important}
+  .rp-page{max-width:none}
+  .rp-slip .ck-wrap{filter:none}
+  .rp-slip .ck{filter:none;border:1px solid #E5E5EA;font-size:15px}
+  .rp-ft{margin-top:24px}
+}
