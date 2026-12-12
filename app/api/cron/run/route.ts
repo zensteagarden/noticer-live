@@ -7,6 +7,7 @@ import { judgeMissed, type Flow } from "@/lib/watch/claims";
 import { env } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
 import { runGateChecks } from "@/lib/watch/gates-run";
+import { pollDue } from "@/lib/connect/n8n-poll";
 
 export const maxDuration = 300;
 
@@ -51,13 +52,20 @@ async function run(request: Request) {
   } catch (e) {
     console.error("[gates] scheduled gate checks failed:", (e as Error).message);
   }
+  // Zero touch: new runs from each connected n8n, judged the same way as a workflow step.
+  let n8n = 0;
+  try {
+    n8n = (await pollDue(60_000)).sent;
+  } catch (e) {
+    console.error("[n8n] zero touch poll failed:", (e as Error).message);
+  }
   const due = await rpc<string[]>("watch_due", { p_limit: 12 });
   let checks = 0;
   for (const siteId of due) {
     const bundle = await rpc<SiteBundle | null>("watch_site_load", { p_site_id: siteId });
     if (!bundle) continue;
     for (const watcher of bundle.watchers) {
-      if (Date.now() - started > 240_000) return json({ sites: due.length, checks, missed, gates, stopped: "time budget" });
+      if (Date.now() - started > 240_000) return json({ sites: due.length, checks, missed, gates, n8n, stopped: "time budget" });
       try {
         await runAndRecord(siteId, watcher);
         checks++;
@@ -66,7 +74,7 @@ async function run(request: Request) {
       }
     }
   }
-  return json({ sites: due.length, checks, missed, gates });
+  return json({ sites: due.length, checks, missed, gates, n8n });
 }
 
 export const GET = run;

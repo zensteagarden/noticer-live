@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, supabase } from "@/components/watch/client";
+import { ConnectN8n } from "./ConnectN8n";
 import { n8nTemplate } from "./n8n";
 
 type Verdict = "PROVED" | "DISPROVED" | "INCONCLUSIVE";
@@ -242,10 +243,13 @@ export function AgencyDashboard() {
           </p>
         )}
 
-        {/* Setup: always available, front and centre until the first run arrives */}
+        {/* Zero touch: connect n8n once, no step in any workflow */}
+        <ConnectN8n onDone={() => void load()} />
+
+        {/* Setup by hand: always available */}
         <section className={`${card} p-6 sm:p-8`}>
-          <h1 className="text-[26px] font-bold tracking-[-0.01em]">{firstRun ? "Add the proof step to one client workflow" : "Add the step to another workflow"}</h1>
-          <p className="mt-2 text-[16px] text-[#475569]">It sends counts and ids only. Nothing else leaves your workflow, and Noticer never connects to your n8n, Make or Zapier account.</p>
+          <h1 className="text-[26px] font-bold tracking-[-0.01em]">{firstRun ? "Or add the proof step to a workflow by hand" : "Add the step to another workflow by hand"}</h1>
+          <p className="mt-2 text-[16px] text-[#475569]">For Make, Zapier or any tool. It sends counts and ids only, and this way Noticer never connects to your account.</p>
           <ol className="mt-6 space-y-6">
             <li>
               <p className="font-semibold">1. Name the client (as you want it on their report)</p>

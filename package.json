@@ -12,7 +12,7 @@
     "worker:quiet-edits": "tsx workers/quiet-edits.ts",
     "dry:scoreboard": "tsx workers/scoreboard.ts --dry-run --only=mcp-registry",
     "dry:quiet-edits": "tsx workers/quiet-edits.ts --dry-run --only=vercel --simulate-change",
-    "test:connect": "node --conditions=react-server --import tsx --test test/connect.test.ts"
+    "test:connect": "node --conditions=react-server --import tsx --test test/connect.test.ts test/n8n-zero-touch.test.ts"
   },
   "dependencies": {
     "@polar-sh/nextjs": "^1.0.0",
