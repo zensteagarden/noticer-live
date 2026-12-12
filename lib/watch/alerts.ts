@@ -22,7 +22,8 @@ export interface AlertContext {
   receiptId: string | null;
 }
 
-export async function sendAlert(a: Alert, c: AlertContext): Promise<void> {
+/** Sends the alert. Returns true when at least one channel (Slack or email) accepted it. */
+export async function sendAlert(a: Alert, c: AlertContext): Promise<boolean> {
   // The receipt link is the caught-failure receipt: on a problem, this run's; once fixed, the
   // same receipt again, now showing the fix and how long it took.
   const rid = a.type === "recovered" ? a.caught_public_id ?? a.public_id : a.public_id;
@@ -61,10 +62,19 @@ export async function sendAlert(a: Alert, c: AlertContext): Promise<void> {
   }
 
   const results = await Promise.allSettled(jobs);
+  let delivered = false;
   for (const r of results) {
     if (r.status === "rejected") console.error("[alerts] send failed:", (r.reason as Error)?.message);
     else if (r.value instanceof Response && !r.value.ok) console.error(`[alerts] send failed: HTTP ${r.value.status}`);
+    else delivered = true;
   }
+  return delivered;
+}
+
+/** Send an alert, and record on the failure's receipt that the team was told. */
+export async function alertAndRecord(a: Alert, c: AlertContext, mark: (publicId: string) => Promise<unknown>): Promise<void> {
+  const ok = await sendAlert(a, c);
+  if (ok && a.type === "problem" && a.public_id) await mark(a.public_id).catch(() => null);
 }
 
 export interface UsageNotice {

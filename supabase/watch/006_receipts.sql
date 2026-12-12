@@ -64,13 +64,14 @@ begin
   if v_alert is null and v_usage is null then return v_out; end if;
   select * into v_acc from private.accounts a where a.user_id = v_flow.owner;
   if v_alert is not null then
-    if v_alert = 'problem' and (v_acc.alert_slack_url is not null or v_acc.alert_email_on) then
-      update private.claims c set alerted_at = now() where c.id = v_row.id;
-    end if;
+    -- The fix belongs to the first failure of this outage (the one the problem alert was
+    -- sent for): the earliest failure since the last verified run before this one.
     if v_alert = 'recovered' then
       select * into v_caught from private.claims c
       where c.flow_id = p_flow_id and c.verdict = 'DISPROVED' and c.created_at < v_row.created_at
-      order by c.created_at desc limit 1;
+        and c.created_at > coalesce((select max(p.created_at) from private.claims p
+                                     where p.flow_id = p_flow_id and p.verdict = 'PROVED' and p.created_at < v_row.created_at), '-infinity'::timestamptz)
+      order by c.created_at limit 1;
     end if;
     v_out := v_out || jsonb_build_object('alert', jsonb_build_object(
       'type', v_alert,
@@ -170,4 +171,13 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform private.assert_secret('server', p_secret);
   return (select a.badge_id from private.accounts a where a.user_id = p_owner);
+end $$;
+
+
+-- The website marks a receipt's alert as sent only after Slack or email accepted it.
+create or replace function public.watch_claim_alerted(p_secret text, p_public_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.assert_secret('server', p_secret);
+  update private.claims c set alerted_at = now() where c.public_id = p_public_id and c.alerted_at is null;
 end $$;

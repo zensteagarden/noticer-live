@@ -8,7 +8,7 @@
 //
 // Counts and record ids only. Fields that could carry personal data are refused.
 import { json, sha256 } from "@/lib/watch/api";
-import { sendAlert, sendUsageNotice, type Alert, type UsageNotice } from "@/lib/watch/alerts";
+import { alertAndRecord, sendUsageNotice, type Alert, type UsageNotice } from "@/lib/watch/alerts";
 import { judgeClaim, parseClaim, type Flow } from "@/lib/watch/claims";
 import { SITE_URL } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     return json({ error: "The run was judged but could not be stored. Retry in a minute." }, 503);
   }
   const receiptId = (j.receipt?.receipt_id as string | undefined) ?? null;
-  if (row.alert) await sendAlert(row.alert, { finding: j.claim.finding, receiptId });
+  if (row.alert) await alertAndRecord(row.alert, { finding: j.claim.finding, receiptId }, (id) => rpc("watch_claim_alerted", { p_public_id: id }));
   if (row.usage_notice) await sendUsageNotice(row.usage_notice);
   return json({
     id: row.id,

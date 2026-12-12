@@ -1,7 +1,7 @@
 // The scheduler calls this every few minutes. It runs every watcher of each site that is due.
 import { timingSafeEqual } from "node:crypto";
 import { json, runAndRecord, type SiteBundle } from "@/lib/watch/api";
-import { sendAlert, type Alert } from "@/lib/watch/alerts";
+import { alertAndRecord, type Alert } from "@/lib/watch/alerts";
 import { syncCatalog } from "@/lib/watch/billing";
 import { judgeMissed, type Flow } from "@/lib/watch/claims";
 import { env } from "@/lib/watch/config";
@@ -36,7 +36,7 @@ async function run(request: Request) {
     for (const q of quiet) {
       const j = await judgeMissed(q.flow, q.minutes_since_last);
       const row = await rpc<{ alert?: Alert }>("watch_claim_record", { p_flow_id: q.flow.id, p_claim: j.claim, p_receipt: j.receipt });
-      if (row.alert) await sendAlert(row.alert, { finding: j.claim.finding, receiptId: (j.receipt?.receipt_id as string | undefined) ?? null });
+      if (row.alert) await alertAndRecord(row.alert, { finding: j.claim.finding, receiptId: (j.receipt?.receipt_id as string | undefined) ?? null }, (id) => rpc("watch_claim_alerted", { p_public_id: id }));
       missed++;
     }
   } catch (e) {

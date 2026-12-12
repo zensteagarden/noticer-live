@@ -82,7 +82,11 @@ export function saidFound(c: ClaimFacts): { said: Side; found: Side } {
   if (v === "ok") {
     return {
       said: saidRun,
-      found: { label: "Noticer found", value: saidRun.value, unit: c.outside === "match" ? "confirmed at target" : "in the usual range" },
+      // Noticer checks that the result exists and the count is normal; it does not count items at
+      // the target, so it never repeats the claimed number as if it had measured it.
+      found: c.outside === "match"
+        ? { label: "Noticer found", value: "Yes", unit: "result at the target" }
+        : { label: "Noticer found", value: "OK", unit: "count in usual range" },
     };
   }
   // Disproved: say what went wrong, most concrete first.
