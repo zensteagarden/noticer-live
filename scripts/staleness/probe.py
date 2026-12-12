@@ -451,6 +451,22 @@ def main():
                 row.update({k: j.get(k) for k in ("name", "rowsUpdatedAt", "viewLastModified", "indexUpdatedAt",
                                                     "publicationDate", "createdAt")})
                 row["custom_fields"] = (j.get("metadata") or {}).get("custom_fields")
+                row["displayType"] = j.get("displayType"); row["viewType"] = j.get("viewType")
+                row["description_head"] = (j.get("description") or "")[:400]
+                cols = [c for c in (j.get("columns") or [])
+                        if c.get("dataTypeName") in ("calendar_date", "floating_timestamp", "fixed_timestamp")
+                        and not str(c.get("fieldName", "")).startswith(":")][:3]
+                row["max_dates"] = {}
+                for c in cols:
+                    fn = c["fieldName"]
+                    q = urllib.parse.urlencode({"$select": f"max({fn}) as m"})
+                    r2, b2 = fetch(f"https://{dom}/resource/{fid}.json?{q}", accept="application/json")
+                    try:
+                        row["max_dates"][fn] = {"name": c.get("name"), "max": json.loads(b2)[0].get("m"),
+                                                "status": r2.get("status"), "fetched_at": r2.get("fetched_at")}
+                    except Exception as e:
+                        row["max_dates"][fn] = {"name": c.get("name"), "status": r2.get("status"), "err": str(e)[:120]}
+                    time.sleep(0.5)
             except Exception as e:
                 row["parse_error"] = str(e)[:200]
             result["socrata_recheck"].append(row)
