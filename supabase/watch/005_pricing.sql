@@ -107,20 +107,20 @@ begin
   return v_out;
 end $$;
 
--- ---- quiet-workflow sweep: Free plans are looked at once an hour ---------------------------
--- The sweep runs every 5 minutes. Paid plans are swept every time; Free only in the first
--- five minutes of each hour.
+-- ---- quiet-workflow sweep: Free plans hear within the hour, paid plans within minutes ------
+-- The sweep runs every 5 minutes. A quiet Free workflow is flagged 55 minutes later than a
+-- paid one, so it is caught within the hour whatever the batch size.
 create or replace function public.watch_flows_overdue(p_secret text, p_limit int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v jsonb; v_hourly boolean := extract(minute from now()) < 5;
+declare v jsonb;
 begin
   perform private.assert_secret('server', p_secret);
   with due as (
     select f.id from private.flows f
     where f.expected_every_minutes is not null and f.last_claim_at is not null
-      and f.last_claim_at < now() - make_interval(mins => (f.expected_every_minutes * 1.5)::int)
+      and f.last_claim_at < now() - make_interval(mins => (f.expected_every_minutes * 1.5)::int
+            + case when private.flow_plan(f.owner) = 'free' then 55 else 0 end)
       and (f.missed_flagged_at is null or f.missed_flagged_at < f.last_claim_at)
-      and (v_hourly or private.flow_plan(f.owner) <> 'free')
     order by f.last_claim_at limit greatest(1, least(p_limit, 50))
     for update skip locked
   ), upd as (

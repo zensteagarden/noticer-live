@@ -69,7 +69,7 @@ export function Footer() {
 
 export function FrontDoor() {
   return (
-    <div className="fd">
+    <div className="fd home">
       <Nav />
       <main id="top">
         <section className="hero">

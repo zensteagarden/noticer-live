@@ -239,4 +239,4 @@
 .fd .live{font-size:13px;color:var(--ink);opacity:.85}
 html:has(.fd){scroll-behavior:smooth;background:#fff}
 @media (prefers-reduced-motion:reduce){html:has(.fd){scroll-behavior:auto}}
-html[data-signed-in] .fd{display:none}
+html[data-signed-in] .fd.home{display:none}

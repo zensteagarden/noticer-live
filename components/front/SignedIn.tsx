@@ -11,6 +11,8 @@ export function SignedInLedger() {
   const [mine, setMine] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
+    // The inline hint only runs on a full page load; after an in-app link it runs again here.
+    if (!root.hasAttribute("data-signed-in") && hasSavedSession()) root.setAttribute("data-signed-in", "");
     if (!root.hasAttribute("data-signed-in")) return; // a visitor: nothing to look up
     const show = () => root.removeAttribute("data-signed-in");
     try {
@@ -20,4 +22,13 @@ export function SignedInLedger() {
     }
   }, []);
   return mine ? <Ledger mode="mine" /> : null;
+}
+
+function hasSavedSession(): boolean {
+  try {
+    const s = localStorage.getItem("noticer-watch-auth");
+    return Boolean(s && JSON.parse(s).access_token);
+  } catch {
+    return false;
+  }
 }
