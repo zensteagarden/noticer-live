@@ -1,0 +1,28 @@
+{
+  "uid": "noticer_connect_app",
+  "type": "app",
+  "config": {
+    "name": "Noticer",
+    "description": "Lets a Noticer account read HubSpot contacts to check that an automation really created or updated them. Read only.",
+    "distribution": "marketplace",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": [
+        "https://noticer.io/api/v1/connections/hubspot/callback"
+      ],
+      "requiredScopes": [
+        "oauth",
+        "crm.objects.contacts.read"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [
+        "https://api.hubapi.com"
+      ],
+      "iframe": [],
+      "img": []
+    }
+  }
+}
