@@ -64,7 +64,9 @@ async function judge(evidence: Record<string, unknown>) {
 async function seenHealthyBefore(liveUrl: string): Promise<boolean> {
   const c = DRY_RUN ? null : db();
   if (!c) return false;
-  const { data, error } = await c.from("verification_receipts").select("id").eq("source_type", "flagship_cron").eq("target_url", liveUrl).eq("verdict", "PROVED").limit(1);
+  // Healthy before = a proved run, or an endpoint that answered (even if it needed a key).
+  const { data, error } = await c.from("verification_receipts").select("id").eq("source_type", "flagship_cron").eq("target_url", liveUrl)
+    .or("verdict.eq.PROVED,observed_state.ilike.*key required*,observed_state.ilike.*Reachable*").limit(1);
   return !error && Boolean(data?.length);
 }
 
@@ -124,7 +126,13 @@ async function audit(t: Target): Promise<ReceiptInput> {
 
   const observed = clearFailure ? `HTTP ${live.status} on ${new URL(t.live_url).pathname}` : `HTTP ${live.status}${[400, 401, 403].includes(live.status) ? " (up, key required)" : " OK"}`;
   let verdict: Verdict, cause: string;
-  if (k.verdict === "PASS") {
+  const keyRequired = !clearFailure && [400, 401, 403].includes(live.status);
+  if (k.verdict === "PASS" && keyRequired) {
+    // Answering "key required" only shows the server is up, not that the service works.
+    return { ...base, claimed_state: claimed, observed_state: `Reachable, can't confirm status (HTTP ${live.status})`, reported_status: reported, verdict: "INCONCLUSIVE",
+      cause_summary: "The endpoint answered but needs a key, so Noticer can see it is reachable but cannot confirm the service is working. Missing evidence is never counted as a pass.",
+      latency_ms: live.latencyMs, kernel_receipt_id: k.receiptId, kernel_receipt_auth: k.receiptAuthentication };
+  } else if (k.verdict === "PASS") {
     verdict = "PROVED";
     cause = claimsOperational ? "The status page says operational and the live endpoint answers normally." : "The status page reports trouble and the live endpoint is failing, so the page is telling the truth.";
   } else if (claimsOperational && clearFailure) {
