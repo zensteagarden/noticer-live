@@ -53,3 +53,22 @@ export async function sendAlert(a: Alert, c: AlertContext): Promise<void> {
     else if (r.value instanceof Response && !r.value.ok) console.error(`[alerts] send failed: HTTP ${r.value.status}`);
   }
 }
+
+export interface UsageNotice {
+  level: 80 | 100;
+  used: number;
+  limit: number;
+  plan: string;
+  email: string | null;
+  slack: string | null;
+}
+
+/** One Slack note when the month's checks pass 80% and again at 100%. Nothing is ever cut off. */
+export async function sendUsageNotice(u: UsageNotice): Promise<void> {
+  if (!u.slack || !/^https:\/\/hooks\.slack\.com\/services\//.test(u.slack)) return;
+  const plan = u.plan.charAt(0).toUpperCase() + u.plan.slice(1);
+  const text = u.level >= 100
+    ? `:large_blue_circle: *Noticer: you have used all ${u.limit.toLocaleString("en-US")} checks on your ${plan} plan this month.* Checking carries on as normal for the rest of the month. Move up a plan for next month: ${SITE_URL}/app/agency`
+    : `:large_blue_circle: *Noticer: ${u.used.toLocaleString("en-US")} of ${u.limit.toLocaleString("en-US")} checks used this month (80%).* Nothing stops if you go over. Plans: ${SITE_URL}/pricing`;
+  await fetch(u.slack, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(5000) }).catch(() => null);
+}

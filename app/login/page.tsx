@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/watch/LoginForm";
 
-export const metadata: Metadata = { title: "Sign in · Noticer Watch" };
+export const metadata: Metadata = { title: "Sign in · Noticer" };
 
 export default function LoginPage() {
   return <LoginForm />;

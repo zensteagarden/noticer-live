@@ -51,9 +51,20 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
   const sp = await searchParams;
   if (!/^[a-f0-9]{32}$/.test(token)) notFound();
   const now = new Date().toISOString().slice(0, 7);
-  const asked = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : now;
+  let asked = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : now;
   let r: Report | null = null;
   let brand: { name: string | null; logo: string | null } | null = null;
+  // How far back this agency's plan keeps reports (Free 1 month, Solo and Agency 12, Scale 24).
+  let earliest = "0000-00";
+  try {
+    const win = await rpc<{ months: number; earliest: string } | null>("watch_report_window", { p_token: token });
+    if (!win) notFound();
+    earliest = win.earliest.slice(0, 7);
+  } catch (e) {
+    if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
+  }
+  if (asked < earliest) asked = earliest;
+  if (asked > now) asked = now;
   try {
     [r, brand] = await Promise.all([
       rpc<Report | null>("watch_report", { p_token: token, p_month: `${asked}-01` }),
@@ -81,7 +92,7 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
       <h1 className="mt-3 text-[34px] font-extrabold leading-tight tracking-[-0.02em] sm:text-[44px]">{r.client}</h1>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[16px] text-[#475569]">
         <span>{monthName(r.month)}</span>
-        <Link href={`${base}?month=${shift(r.month, -1)}`} className="underline-offset-4 hover:underline">← Previous month</Link>
+        {r.month > earliest && <Link href={`${base}?month=${shift(r.month, -1)}`} className="underline-offset-4 hover:underline">← Previous month</Link>}
         {r.month < now && <Link href={`${base}?month=${shift(r.month, 1)}`} className="underline-offset-4 hover:underline">Next month →</Link>}
       </div>
 

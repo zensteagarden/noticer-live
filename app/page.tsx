@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
-import { Ledger } from "@/components/ledger/Ledger";
-
-export const metadata: Metadata = {
-  title: "Noticer · Proof your automations worked",
-  description: "A live ledger of real, signed checks. Your workflow says success; Noticer checks where the work was meant to land. Free pilot for automation agencies.",
-};
+// "/": the front door for visitors; a signed-in agency sees its own ledger instead.
+import { FrontDoor } from "@/components/front/FrontDoor";
+import { SIGNED_IN_HINT, SignedInLedger } from "@/components/front/SignedIn";
 
 export default function Home() {
-  return <Ledger />;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_HINT }} />
+      <FrontDoor />
+      <SignedInLedger />
+    </>
+  );
 }

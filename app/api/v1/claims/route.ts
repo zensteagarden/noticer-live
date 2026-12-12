@@ -8,7 +8,7 @@
 //
 // Counts and record ids only. Fields that could carry personal data are refused.
 import { json, sha256 } from "@/lib/watch/api";
-import { sendAlert, type Alert } from "@/lib/watch/alerts";
+import { sendAlert, sendUsageNotice, type Alert, type UsageNotice } from "@/lib/watch/alerts";
 import { judgeClaim, parseClaim, type Flow } from "@/lib/watch/claims";
 import { SITE_URL } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
@@ -52,12 +52,12 @@ export async function POST(request: Request) {
   }
   if (prep.error === "bad_key") return json({ error: "This API key is not valid or was turned off." }, 401);
   if (prep.error === "client_limit") return json({ error: `Your ${prep.plan} plan covers ${prep.limit} client${prep.limit === 1 ? "" : "s"}. Upgrade at ${SITE_URL}/app/agency to add more.`, upgrade: true }, 402);
-  if (prep.error === "workflow_limit") return json({ error: `Your ${prep.plan} plan covers ${prep.limit} workflows. Upgrade at ${SITE_URL}/app/agency to add more.`, upgrade: true }, 402);
+  if (prep.error === "workflow_limit") return json({ error: `This account has reached ${prep.limit} workflows. Write to Noticer to raise it.` }, 402);
   if (!prep.flow) return json({ error: "Noticer could not record this claim right now. Retry in a minute." }, 503);
 
   const history = (prep.history ?? []).map(Number).filter(Number.isFinite);
   const j = await judgeClaim(c, prep.flow, history);
-  let row: { id?: string; created_at?: string; alert?: Alert } = {};
+  let row: { id?: string; created_at?: string; alert?: Alert; usage_notice?: UsageNotice } = {};
   try {
     row = await rpc("watch_claim_record", { p_flow_id: prep.flow.id, p_claim: j.claim, p_receipt: j.receipt });
   } catch {
@@ -65,6 +65,7 @@ export async function POST(request: Request) {
   }
   const receiptId = (j.receipt?.receipt_id as string | undefined) ?? null;
   if (row.alert) await sendAlert(row.alert, { finding: j.claim.finding, receiptId });
+  if (row.usage_notice) await sendUsageNotice(row.usage_notice);
   return json({
     id: row.id,
     verdict: j.claim.verdict,

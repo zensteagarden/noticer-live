@@ -10,7 +10,7 @@ const hostMove = SITE.startsWith("https://") && !SITE.includes(OLD_HOST);
 const nextConfig: NextConfig = {
   redirects() {
     return [
-      { source: "/agencies", destination: "/?tab=profile", permanent: false },
+      { source: "/agencies", destination: "/", permanent: false },
       { source: "/feeds", destination: "/", permanent: false },
       { source: "/watch", destination: "/", permanent: false },
       ...(hostMove

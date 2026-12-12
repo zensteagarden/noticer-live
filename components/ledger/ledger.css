@@ -159,3 +159,12 @@
 .nl .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:15px}
 .nl .kv>div span:last-child{overflow-wrap:anywhere}
 .nl .me .av{color:#fff}
+/* 2026-12-12: signed-in ledger (sign out row, empty-state link, plan meter) */
+.nl .grp>button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 16px;font-size:17px;position:relative;min-height:46px}
+.nl .grp>button.red{color:var(--red)}
+.nl .grp>button:active{background:var(--fill)}
+.nl .grp .v{color:var(--label-2);font-size:15px;margin-left:auto;margin-right:8px;white-space:nowrap}
+.nl .empty a{display:inline-block;margin-top:14px;color:var(--blue);font-size:17px;text-decoration:none}
+.nl .meter{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin:0 16px 22px}
+.nl .meter i{display:block;height:100%;border-radius:3px}
+.nl .kv a{color:var(--blue);text-decoration:none}
