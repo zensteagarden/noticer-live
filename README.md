@@ -7,24 +7,9 @@ Two public verification feeds, verified by the Noticer gateway (`POST /v1/verify
 
 Nothing self-certifies. No receipt from the gateway means nothing is recorded.
 
-## Where the gateway runs
-
-The Noticer gateway is private (`zensteagarden/causal-engine-gateway`). Each GitHub Actions run checks it out with the `GATEWAY_REPO_TOKEN` secret, starts it on the runner (`scripts/start-gateway.sh`), issues a one-run key with a random invite code, and stops when the job ends. Gateway logs are never printed. Its source is never copied into this public repo. Receipts are copied into the Supabase table `noticer_receipts` and served at `/receipts/<id>`.
-
 ## How it talks to Noticer
 
-The gateway (`causal-engine-gateway`, `main.py`) runs Python source plus a pytest contract in its sandbox and returns a signed receipt. Each worker turns its data into that shape:
-
-| Field sent | What it holds |
-| --- | --- |
-| `ruleSetId` | e.g. `noticer-live/github-repo-schema/v1` |
-| `strictMode` | always `true` |
-| `source_code` | a tiny Python module holding the raw response (base64, so nothing can break quoting) |
-| `test_code` | the rule set as pytest tests |
-
-Auth is `Authorization: Bearer $NOTICER_API_KEY`. The verdict is **PASS** only when `cycle_result.status == "SETTLED"` and `contract_failures_count == 0`, with a valid 64-character `receipt_id`. Anything else is **FAIL**. A gateway error (401, 402 out of credits, 429, timeout) records nothing.
-
-Each verification costs 1 gateway credit: about 20 a day for the scoreboard (5 probes x 4 runs; every 6 hours to keep cost near $2 a day) plus one per changed page.
+Each worker sends its evidence and a rule set to the private Noticer verification service. Only a verdict and a signed receipt come back. The service's code and rules of judgement are not in this repository. If no receipt comes back, nothing is recorded. Receipts are stored in Supabase and served at `/receipts/<id>`.
 
 ## Layout
 
