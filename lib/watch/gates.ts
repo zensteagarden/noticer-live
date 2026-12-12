@@ -225,7 +225,7 @@ def test_every_record_reached_the_destination():
 
 def test_records_kept_their_email():
     assert E["no_email"] == 0
-    assert E["blank_email_contacts"] == 0
+    assert E["blank_on_record"] == 0
 `;
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -258,33 +258,46 @@ export async function judgeGate(gate: GateInfo, events: GateEvent[], token: stri
   let readError: string | null = null;
   if (!token) readError = "The HubSpot connection was removed, so nothing could be read.";
   if (!readError) {
-    for (const e of events) {
-      if (!e.email) {
-        results.push({ id: e.id, outcome: "no_email", contact_id: null });
-        continue;
+    // A few lookups at a time: fast enough for a batch, well inside HubSpot's rate limit.
+    const out: (GateJudgement["results"][number] | undefined)[] = new Array(events.length);
+    let next = 0;
+    const worker = async () => {
+      while (!readError && next < events.length) {
+        const i = next++;
+        const e = events[i];
+        if (!e.email) {
+          out[i] = { id: e.id, outcome: "no_email", contact_id: null };
+          continue;
+        }
+        try {
+          const c = await contactByEmail(token!, e.email);
+          out[i] = { id: e.id, outcome: !c ? "missing" : c.email ? "found" : "blank_email", contact_id: c?.id ?? null };
+        } catch (err) {
+          readError = (err as Error).message;
+        }
       }
-      try {
-        const c = await contactByEmail(token!, e.email);
-        results.push({ id: e.id, outcome: !c ? "missing" : c.email ? "found" : "blank_email", contact_id: c?.id ?? null });
-      } catch (err) {
-        readError = (err as Error).message;
-        break;
-      }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(5, events.length) }, worker));
+    if (!readError) results.push(...(out as GateJudgement["results"]));
   }
+  // Contacts created with no email at all, looked for only when this batch itself shows records
+  // with an empty email. Portal-wide, so it is context in the receipt, never the reason for a verdict.
   let blank = { total: 0, ids: [] as string[] };
-  if (!readError) {
+  if (!readError && results.some((r) => r.outcome === "no_email")) {
     try {
-      // A little slack either side: HubSpot stamps createdate when it writes the record.
+      // A little slack before the first record: HubSpot stamps createdate when it writes the record.
       blank = await blankEmailContacts(token!, new Date(start.getTime() - 60_000), new Date(Date.now()));
-    } catch (err) {
-      readError = (err as Error).message;
+    } catch {
+      blank = { total: 0, ids: [] };
     }
   }
 
   if (readError) {
+    // Keep retrying for 30 minutes. After that, settle it: an Inconclusive receipt, and the
+    // records' emails are wiped like any other checked record.
+    const giveUp = Date.now() - start.getTime() >= 30 * 60_000;
     return {
-      results: [],
+      results: giveUp ? events.map((e) => ({ id: e.id, outcome: "unreadable" as const, contact_id: null })) : [],
       receipt: {
         ...base, status: "INCONCLUSIVE",
         observed: { crm_has: null, read_error: readError },
@@ -292,7 +305,7 @@ export async function judgeGate(gate: GateInfo, events: GateEvent[], token: stri
         evidence: { destination: "hubspot_contact", read_ok: false },
       },
       kernel: null,
-      retry: true,
+      retry: !giveUp,
     };
   }
 
@@ -300,8 +313,7 @@ export async function judgeGate(gate: GateInfo, events: GateEvent[], token: stri
   const missing = results.filter((r) => r.outcome === "missing").length;
   const noEmail = results.filter((r) => r.outcome === "no_email").length;
   const blankOnRecord = results.filter((r) => r.outcome === "blank_email").length;
-  const blankContacts = blank.total + blankOnRecord;
-  const observed = { crm_has: found, missing, records_without_email: noEmail, contacts_created_without_email: blankContacts };
+  const observed = { crm_has: found, missing, records_without_email: noEmail, records_with_blank_email: blankOnRecord, portal_contacts_without_email_in_window: blank.total };
   const evidence = {
     destination: "hubspot_contact",
     read_ok: true,
@@ -309,15 +321,19 @@ export async function judgeGate(gate: GateInfo, events: GateEvent[], token: stri
     found,
     missing,
     no_email: noEmail,
-    blank_email_contacts: blankContacts,
-    blank_contact_ids: blank.ids.slice(0, 20),
+    blank_on_record: blankOnRecord,
+    portal_blank_contacts_in_window: blank.total,
+    portal_blank_contact_ids: blank.ids.slice(0, 20),
     method: "HubSpot CRM v3: contact read by email (idProperty=email); contact search for records created in the window without an email",
   };
 
   const problems: string[] = [];
   if (missing) problems.push(`Form received ${events.length}, CRM has ${found}. ${plural(missing, "contact")} never reached HubSpot while the Zap reported success.`);
-  if (noEmail) problems.push(`${plural(noEmail, "record")} reached the gate with an empty email: the form field the Zap maps may have been renamed.`);
-  if (blankContacts) problems.push(`HubSpot created ${plural(blankContacts, "contact")} with a blank email in this window.`);
+  if (noEmail) {
+    problems.push(`${plural(noEmail, "record")} reached the gate with an empty email: the form field the Zap maps may have been renamed.`);
+    if (blank.total) problems.push(`HubSpot shows ${plural(blank.total, "contact")} created without an email in this window.`);
+  }
+  if (blankOnRecord) problems.push(`${plural(blankOnRecord, "contact")} exist in HubSpot with a blank email.`);
   const okText = `Form received ${events.length}, CRM has ${found}. Every record was found in HubSpot by its email.`;
 
   let status: Status;

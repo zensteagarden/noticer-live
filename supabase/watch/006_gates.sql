@@ -113,18 +113,22 @@ end $$;
 
 create or replace function public.watch_conn_save(p_secret text, p_owner uuid, p_provider text, p_label text, p_token text, p_meta jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_id uuid;
+declare v_id uuid; v_old uuid[];
 begin
   perform private.assert_secret('server', p_secret);
-  if (select count(*) from private.connections c where c.owner = p_owner and c.revoked_at is null) >= 10 then
+  select coalesce(array_agg(c.id), '{}') into v_old from private.connections c
+   where c.owner = p_owner and c.provider = p_provider and c.label = left(p_label, 80) and c.revoked_at is null;
+  if (select count(*) from private.connections c where c.owner = p_owner and c.revoked_at is null) - cardinality(v_old) >= 10 then
     return jsonb_build_object('error', 'limit');
   end if;
-  -- One live connection per provider and label: saving again replaces the old one.
-  update private.connections c set revoked_at = now()
-   where c.owner = p_owner and c.provider = p_provider and c.label = p_label and c.revoked_at is null;
   insert into private.connections (owner, provider, label, secret_enc, meta, last_ok_at)
   values (p_owner, p_provider, left(p_label, 80), private.enc(p_token), coalesce(p_meta, '{}'), now())
   returning id into v_id;
+  -- One live connection per provider and label: saving again replaces the old one, and the
+  -- gates that used it move to the new one (a rotated token keeps every gate working).
+  update private.gates g set connection_id = v_id where g.owner = p_owner and g.connection_id = any(v_old);
+  update private.gates g set source_conn_id = v_id where g.owner = p_owner and g.source_conn_id = any(v_old);
+  update private.connections c set revoked_at = now(), secret_enc = null where c.id = any(v_old);
   return jsonb_build_object('id', v_id);
 end $$;
 
