@@ -1,7 +1,7 @@
 // The scheduler calls this every few minutes. It runs every watcher of each site that is due.
 import { timingSafeEqual } from "node:crypto";
 import { json, runAndRecord, type SiteBundle } from "@/lib/watch/api";
-import { alertAndRecord, type Alert } from "@/lib/watch/alerts";
+import { alertAndRecord, alertContext, type Alert } from "@/lib/watch/alerts";
 import { syncCatalog } from "@/lib/watch/billing";
 import { judgeMissed, type Flow } from "@/lib/watch/claims";
 import { env } from "@/lib/watch/config";
@@ -36,8 +36,9 @@ async function run(request: Request) {
     const quiet = await rpc<{ flow: Flow; minutes_since_last: number }[]>("watch_flows_overdue", { p_limit: 20 });
     for (const q of quiet) {
       const j = await judgeMissed(q.flow, q.minutes_since_last);
-      const row = await rpc<{ alert?: Alert }>("watch_claim_record", { p_flow_id: q.flow.id, p_claim: j.claim, p_receipt: j.receipt });
-      if (row.alert) await alertAndRecord(row.alert, { finding: j.claim.finding, receiptId: (j.receipt?.receipt_id as string | undefined) ?? null }, (id) => rpc("watch_claim_alerted", { p_public_id: id }));
+      const row = await rpc<{ alert?: Alert; [k: string]: unknown }>("watch_claim_record", { p_flow_id: q.flow.id, p_claim: j.claim, p_receipt: j.receipt });
+      const receiptId = (j.receipt?.receipt_id as string | undefined) ?? null;
+      if (row.alert) await alertAndRecord(row.alert, await alertContext(row, row.alert, q.flow, j.claim.finding, receiptId), (id) => rpc("watch_claim_alerted", { p_public_id: id }));
       missed++;
     }
   } catch (e) {

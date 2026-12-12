@@ -8,11 +8,14 @@ export async function GET(request: Request) {
   try {
     // Picks up a founding year bought with this email before the account existed.
     await rpc("watch_founding_apply", { p_order_id: null, p_email: who.user.email, p_user: who.user.id }).catch(() => null);
-    const [feed, badge] = await Promise.all([
+    const [feed, badge, alertEmail] = await Promise.all([
       rpc<Record<string, unknown>>("watch_agency_feed", { p_owner: who.user.id }),
       rpc<string | null>("watch_badge_id", { p_owner: who.user.id }).catch(() => null),
+      // The opt-in alert email (migration 007). Missing until that migration is applied.
+      rpc<string | null>("watch_alert_email_get", { p_owner: who.user.id }).catch(() => undefined),
     ]);
-    return json({ ...feed, badge_id: badge });
+    const alerts = { ...((feed?.alerts as Record<string, unknown> | undefined) ?? {}), alert_email: alertEmail ?? null, alert_email_ready: alertEmail !== undefined };
+    return json({ ...feed, alerts, badge_id: badge });
   } catch {
     return json({ error: "Your dashboard could not be loaded. Try again in a minute." }, 503);
   }

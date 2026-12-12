@@ -13,7 +13,7 @@ interface Feed {
   plan_until: string | null;
   brand_name: string | null;
   brand_logo_url?: string | null;
-  alerts?: { slack_set: boolean; slack_hint: string | null; email_on: boolean; email: string };
+  alerts?: { slack_set: boolean; slack_hint: string | null; email_on: boolean; email: string; alert_email?: string | null; alert_email_ready?: boolean };
   limits: { clients: number; workflows: number; checks: number; history_days: number; report_months: number; sweep_minutes: number; white_label: boolean };
   usage?: { month: string; checks: number };
   keys: { id: string; prefix: string; created_at: string; last_used_at: string | null }[];
@@ -73,6 +73,7 @@ export function AgencyDashboard() {
   const [brand, setBrand] = useState("");
   const [logo, setLogo] = useState("");
   const [slack, setSlack] = useState("");
+  const [alertTo, setAlertTo] = useState("");
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState("");
   const [origin, setOrigin] = useState("https://noticer-live.vercel.app");
@@ -146,6 +147,22 @@ export function AgencyDashboard() {
     setBusy("");
     setNotice(!r.ok ? r.data.error ?? "That did not save." : r.data.warning ?? (value ? "Saved. A test message was sent to your Slack channel." : "Slack alerts turned off."));
     if (r.ok) setSlack("");
+    await load();
+  };
+  const saveAlertEmail = async (value: string) => {
+    setBusy("alert-email");
+    const r = await api<{ sending?: boolean }>("/api/agency/alerts", { body: { email: value } });
+    setBusy("");
+    setNotice(
+      !r.ok
+        ? r.data.error ?? "That did not save."
+        : !value
+        ? "Email alerts turned off."
+        : r.data.sending
+        ? `Saved. Alerts will also go to ${value}.`
+        : `Saved. Email sending is not switched on yet, so nothing goes to ${value} until it is.`,
+    );
+    if (r.ok) setAlertTo("");
     await load();
   };
   const checkout = async (plan: string) => {
@@ -376,6 +393,26 @@ export function AgencyDashboard() {
             <p className="mt-1 text-[13px] text-[#94A3B8]">
               <a href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noreferrer" className="underline">How to get a Slack webhook link</a> (about 2 minutes).
             </p>
+
+            <h3 className="mt-6 text-[15px] font-semibold">Alerts by email</h3>
+            <p className="mt-1 text-[14px] text-[#64748B]">
+              {feed.alerts?.alert_email_ready === false
+                ? "Email alerts are not switched on yet. Slack alerts work now."
+                : feed.alerts?.alert_email
+                ? `On: problems also go to ${feed.alerts.alert_email}.`
+                : "Off. Add an address to get an email when a workflow goes wrong, and when it works again. It can be different from your sign-in email."}
+            </p>
+            {feed.alerts?.alert_email_ready !== false && (
+              <>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input type="email" value={alertTo} onChange={(e) => setAlertTo(e.target.value)} maxLength={254} placeholder="alerts@youragency.com" className="min-w-0 flex-1 rounded-xl border border-[#D9D4C7] px-4 py-2.5 text-[15px] outline-none focus:border-[#0F172A]" />
+                  <button type="button" className={btn} disabled={busy === "alert-email" || !alertTo.trim()} onClick={() => saveAlertEmail(alertTo.trim())}>Save</button>
+                </div>
+                {feed.alerts?.alert_email && (
+                  <button type="button" className="mt-2 cursor-pointer text-[14px] text-[#B91C1C] underline underline-offset-4" onClick={() => saveAlertEmail("")}>Turn off email alerts</button>
+                )}
+              </>
+            )}
 
             {feed.keys.length > 0 && (
               <>
