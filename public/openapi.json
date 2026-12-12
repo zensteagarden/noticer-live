@@ -5,41 +5,137 @@
     "version": "1.0.0",
     "description": "Tell Noticer what a finished automation run claims (counts and ids only) and get back a verdict with a signed receipt. Verdicts come from fixed rules: PROVED, DISPROVED or INCONCLUSIVE. INCONCLUSIVE is never success."
   },
-  "servers": [{ "url": "https://noticer.io" }],
-  "security": [{ "bearer": [] }],
+  "servers": [
+    {
+      "url": "https://noticer.io"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
   "components": {
-    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer", "description": "Your Noticer API key, nk_ followed by 48 hex characters. Create one on the agency dashboard." } },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Your Noticer API key, nk_ followed by 48 hex characters. Create one on the agency dashboard."
+      }
+    },
     "schemas": {
       "Claim": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["client", "workflow"],
+        "required": [
+          "client",
+          "workflow"
+        ],
         "properties": {
-          "client": { "type": "string", "maxLength": 80, "description": "Client label. No email addresses." },
-          "workflow": { "type": "string", "maxLength": 80 },
-          "count": { "type": "number", "minimum": 0, "description": "Items the run produced. Send count, record_id or both." },
-          "record_id": { "type": "string", "maxLength": 128, "description": "An id the run created. Never a name or email." },
-          "expected_every_minutes": { "type": "integer", "minimum": 1, "maximum": 44640 },
-          "expected_min": { "type": "number" },
-          "expected_max": { "type": "number" },
-          "target_url": { "type": "string", "format": "uri", "description": "A public page or API where the result can be read." },
-          "target_contains": { "type": "string", "maxLength": 128 }
+          "client": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Client label. No email addresses."
+          },
+          "workflow": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "count": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Items the run produced. Send count, record_id or both."
+          },
+          "record_id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "An id the run created. Never a name or email."
+          },
+          "expected_every_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 44640
+          },
+          "expected_min": {
+            "type": "number"
+          },
+          "expected_max": {
+            "type": "number"
+          },
+          "target_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "A public page or API where the result can be read."
+          },
+          "target_contains": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "hubspot_contact"
+            ],
+            "description": "Where the record_id should exist. With hubspot_contact, Noticer looks the contact up in your connected HubSpot. A missing contact is DISPROVED. HubSpot that cannot be read is INCONCLUSIVE."
+          }
         }
       },
       "Verdict": {
         "type": "object",
         "properties": {
-          "id": { "type": "string" },
-          "verdict": { "type": "string", "enum": ["PROVED", "DISPROVED", "INCONCLUSIVE"] },
-          "checks": { "type": "object" },
-          "finding": { "type": "string" },
-          "receipt_id": { "type": ["string", "null"] },
-          "receipt_url": { "type": ["string", "null"] },
-          "proof_url": { "type": ["string", "null"], "description": "Readable proof page, safe to send to the client." },
-          "checked_at": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PROVED",
+              "DISPROVED",
+              "INCONCLUSIVE"
+            ]
+          },
+          "checks": {
+            "type": "object"
+          },
+          "finding": {
+            "type": "string"
+          },
+          "receipt_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receipt_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proof_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Readable proof page, safe to send to the client."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
-      "Error": { "type": "object", "properties": { "error": { "type": "string" }, "upgrade": { "type": "boolean" } } }
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "upgrade": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "paths": {
@@ -47,14 +143,56 @@
       "post": {
         "operationId": "recordRun",
         "summary": "Record a finished run and get its verdict",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Claim" } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Claim"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Judged", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Verdict" } } } },
-          "400": { "description": "Bad claim", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "401": { "description": "Missing or invalid key" },
-          "402": { "description": "Plan limit reached", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "429": { "description": "More than 120 claims a minute for this key" },
-          "503": { "description": "Try again in a minute" }
+          "200": {
+            "description": "Judged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verdict"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "402": {
+            "description": "Plan limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 120 claims a minute for this key"
+          },
+          "503": {
+            "description": "Try again in a minute"
+          }
         }
       }
     },
@@ -63,13 +201,60 @@
         "operationId": "addStepToN8nWorkflow",
         "summary": "Return an n8n workflow with the Noticer step added after its last step",
         "parameters": [
-          { "name": "client", "in": "query", "required": true, "schema": { "type": "string" } },
-          { "name": "after_node", "in": "query", "schema": { "type": "string" } },
-          { "name": "every", "in": "query", "schema": { "type": "integer" } },
-          { "name": "include_key", "in": "query", "schema": { "type": "string", "enum": ["1"] } }
+          {
+            "name": "client",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after_node",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "every",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "include_key",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object" } } } },
-        "responses": { "200": { "description": "The workflow with the step" }, "400": { "description": "Could not add the step" }, "401": { "description": "Missing key" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The workflow with the step"
+          },
+          "400": {
+            "description": "Could not add the step"
+          },
+          "401": {
+            "description": "Missing key"
+          }
+        }
       }
     }
   }

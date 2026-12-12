@@ -41,12 +41,13 @@ export interface ZeroTouchClaim {
     workflow: string;
     count: number;
     record_id?: string;
+    /** Set when record_id is a HubSpot contact the run created or updated: Noticer then checks it exists. */
+    destination?: "hubspot_contact";
     expected_every_minutes?: number;
   };
 }
 
 const NAME_OK = /[^\p{L}\p{N} ._\-&()/#:+,']/gu;
-const ID_OK = /^[A-Za-z0-9._:\-/#]{1,128}$/;
 
 /** A label the claims endpoint accepts: allowed characters, 1 to 80 long, never an email. */
 export function cleanLabel(raw: unknown, fallback: string): string {
@@ -103,11 +104,18 @@ export function itemCount(ex: N8nExecution): number {
   return items(runs[runs.length - 1]?.data?.main).length;
 }
 
-/** The first record id a HubSpot step returned, if the run wrote to HubSpot. Ids only. */
+/**
+ * The first contact id a HubSpot "create or update contact" step returned. Ids only. In n8n's
+ * HubSpot node, contact and upsert are the defaults, so a missing setting means exactly that.
+ */
 export function hubspotRecordId(ex: N8nExecution, wf: N8nWorkflow | null | undefined): string | null {
   const runData = ex.data?.resultData?.runData;
   if (!runData) return null;
-  const hubspotNodes = (wf?.nodes ?? []).filter((n) => /hubspot/i.test(n.type ?? "")).map((n) => n.name ?? "");
+  const writesContacts = (n: { type?: string; parameters?: Record<string, unknown> }) =>
+    n.type === "n8n-nodes-base.hubspot" &&
+    (n.parameters?.resource ?? "contact") === "contact" &&
+    (n.parameters?.operation ?? "upsert") === "upsert";
+  const hubspotNodes = (wf?.nodes ?? []).filter(writesContacts).map((n) => n.name ?? "");
   for (const name of hubspotNodes) {
     for (const run of runData[name] ?? []) {
       for (const it of items(run?.data?.main)) {
@@ -115,7 +123,7 @@ export function hubspotRecordId(ex: N8nExecution, wf: N8nWorkflow | null | undef
         const props = (j.properties && typeof j.properties === "object" ? j.properties : {}) as Record<string, unknown>;
         for (const v of [j.id, j.vid, j.contactId, props.hs_object_id]) {
           const s = typeof v === "number" ? String(v) : typeof v === "string" ? v : "";
-          if (s && ID_OK.test(s) && !s.includes("@")) return s;
+          if (/^[0-9]{1,20}$/.test(s)) return s;
         }
       }
     }
@@ -148,7 +156,10 @@ export function runsToClaims(
       workflow: cleanLabel(wf?.name, `n8n workflow ${String(ex.workflowId ?? "")}`.trim()),
       count: failed ? 0 : itemCount(ex),
     };
-    if (record) body.record_id = record;
+    if (record) {
+      body.record_id = record;
+      body.destination = "hubspot_contact";
+    }
     if (every) body.expected_every_minutes = every;
     return { execution_id: String(ex.id), body };
   });

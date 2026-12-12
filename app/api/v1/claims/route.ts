@@ -12,6 +12,7 @@ import { alertAndRecord, alertContext, sendUsageNotice, type Alert, type UsageNo
 import { judgeClaim, parseClaim, type Flow } from "@/lib/watch/claims";
 import { SITE_URL } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
+import { readHubSpotContact } from "@/lib/connect/hubspot-destination";
 
 export const maxDuration = 60;
 
@@ -56,7 +57,11 @@ export async function POST(request: Request) {
   if (!prep.flow) return json({ error: "Noticer could not record this claim right now. Retry in a minute." }, 503);
 
   const history = (prep.history ?? []).map(Number).filter(Number.isFinite);
-  const j = await judgeClaim(c, prep.flow, history);
+  const owner = (prep as { owner?: string }).owner;
+  const j = await judgeClaim(c, prep.flow, history, {
+    // A destination check reads the record in the agency's own HubSpot through its connection.
+    destinationRead: c.destination === "hubspot_contact" && owner ? (cl) => readHubSpotContact(owner, cl.record_id!) : undefined,
+  });
   let row: { id?: string; public_id?: string; created_at?: string; alert?: Alert; usage_notice?: UsageNotice; [k: string]: unknown } = {};
   try {
     row = await rpc("watch_claim_record", { p_flow_id: prep.flow.id, p_claim: j.claim, p_receipt: j.receipt });

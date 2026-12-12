@@ -34,7 +34,7 @@ test("counts and HubSpot ids only, nothing else", () => {
   assert.equal(itemCount(ex), 2);
   assert.equal(hubspotRecordId(ex, wf), "901");
   const { claims } = runsToClaims([ex], { afterId: null, clientLabel: "Default" });
-  assert.deepEqual(claims[0].body, { client: "Acme Dental", workflow: "New leads to HubSpot", count: 2, record_id: "901", expected_every_minutes: 60 });
+  assert.deepEqual(claims[0].body, { client: "Acme Dental", workflow: "New leads to HubSpot", count: 2, record_id: "901", destination: "hubspot_contact", expected_every_minutes: 60 });
   assert.doesNotMatch(JSON.stringify(claims), /jane|Jane/);
 });
 
@@ -77,4 +77,13 @@ test("client: address clean up, key header, cursor stop", async () => {
   assert.match(seen[0].url, /^https:\/\/acme\.app\.n8n\.cloud\/api\/v1\/executions\?limit=100&includeData=true/);
   const bad = n8nClient("https://x.example", "k", async () => new Response("", { status: 401 }));
   await assert.rejects(bad.workflows(), /did not accept/);
+});
+
+test("HubSpot ids only from create or update contact steps", () => {
+  const ex = run(8, "success", [{ id: "777" }]);
+  const readOnly = { ...wf, nodes: [wf.nodes![0], { name: "Create contact", type: "n8n-nodes-base.hubspot", parameters: { operation: "get" } }] };
+  const deals = { ...wf, nodes: [wf.nodes![0], { name: "Create contact", type: "n8n-nodes-base.hubspot", parameters: { resource: "deal" } }] };
+  assert.equal(hubspotRecordId(ex, readOnly), null);
+  assert.equal(hubspotRecordId(ex, deals), null);
+  assert.equal(hubspotRecordId(run(9, "success", [{ id: "not-a-number" }]), wf), null);
 });

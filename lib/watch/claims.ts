@@ -24,6 +24,17 @@ export interface ClaimInput {
   expected_max: number | null;
   target_url: string | null;
   target_contains: string | null;
+  /** Where the record_id should exist, read through the agency's own connection: "hubspot_contact". */
+  destination?: "hubspot_contact" | null;
+}
+
+/** What a destination read found: the same evidence shape as an outside read of a public target. */
+export interface DestinationRead {
+  status: number;
+  found: boolean | null;
+  expect: string | null;
+  /** Shown in findings, e.g. "HubSpot". */
+  where: string;
 }
 
 export interface Flow {
@@ -51,7 +62,7 @@ export interface Judgement {
   receipt: Record<string, unknown> | null;
 }
 
-const ALLOWED = new Set(["client", "workflow", "count", "record_id", "expected_every_minutes", "expected_min", "expected_max", "target_url", "target_contains"]);
+const ALLOWED = new Set(["client", "workflow", "count", "record_id", "expected_every_minutes", "expected_min", "expected_max", "target_url", "target_contains", "destination"]);
 const NAME = /^[\p{L}\p{N} ._\-&()/#:+,']{1,80}$/u;
 const ID = /^[A-Za-z0-9._:\-/#]{1,128}$/;
 
@@ -102,7 +113,12 @@ export function parseClaim(body: unknown): { ok: true; claim: ClaimInput } | { o
     }
   }
 
-  return { ok: true, claim: { client, workflow, count, record_id: record, expected_every_minutes: every, expected_min: min, expected_max: max, target_url: target, target_contains: contains } };
+  const dest = b.destination === undefined || b.destination === null || b.destination === "" ? null : b.destination;
+  if (dest !== null && dest !== "hubspot_contact") return { ok: false, error: 'destination must be "hubspot_contact".' };
+  if (dest !== null && record === null) return { ok: false, error: "A destination check needs the record_id to look for." };
+  if (dest !== null && target !== null) return { ok: false, error: "Send either destination or target_url, not both." };
+
+  return { ok: true, claim: { client, workflow, count, record_id: record, expected_every_minutes: every, expected_min: min, expected_max: max, target_url: target, target_contains: contains, destination: dest } };
 }
 
 /** The normal range for a count: the agency's own bounds, else learned from recent runs. */
@@ -174,7 +190,12 @@ async function judge(evidence: Record<string, unknown>, problems: string[], okTe
 }
 
 /** Judge one run's claim. */
-export async function judgeClaim(c: ClaimInput, flow: Flow, history: number[]): Promise<Judgement> {
+export async function judgeClaim(
+  c: ClaimInput,
+  flow: Flow,
+  history: number[],
+  opts: { destinationRead?: (c: ClaimInput) => Promise<DestinationRead> } = {},
+): Promise<Judgement> {
   const started = performance.now();
   const every = flow.expected_every_minutes;
   const since = flow.last_claim_at ? Math.round((Date.now() - new Date(flow.last_claim_at).getTime()) / 60_000) : null;
@@ -188,7 +209,28 @@ export async function judgeClaim(c: ClaimInput, flow: Flow, history: number[]): 
   const expect = c.target_contains ?? (target && c.record_id ? c.record_id : null);
   let outside: Judgement["claim"]["outside"] = "none";
   let outsideEv: Record<string, unknown> = { checked: false, status: 0, expect: null, found: null };
-  if (target) {
+  let where = "the target";
+  if (c.destination && c.record_id) {
+    // The record is read in the agency's own app (HubSpot) through its connection. The evidence has
+    // the same shape as a public target read, and the same rule judges it.
+    where = "HubSpot";
+    try {
+      if (!opts.destinationRead) throw new Error("no destination reader");
+      const d = await opts.destinationRead(c);
+      where = d.where;
+      outsideEv = { checked: true, status: d.status, expect: d.expect, found: d.found };
+      outside = d.status >= 200 && d.status < 300 && d.found !== false ? "match" : "mismatch";
+    } catch (e) {
+      return {
+        claim: {
+          kind: "run", count: c.count, record_id: c.record_id, verdict: "INCONCLUSIVE", on_time: onTime, in_range: inRange, outside: "unreadable",
+          finding: `${where} could not be read (${(e as Error).message}), so the record was not checked. Missing evidence is never counted as success.`,
+          latency_ms: Math.round(performance.now() - started),
+        },
+        receipt: null,
+      };
+    }
+  } else if (target) {
     try {
       const r = await safeFetch(target, { timeoutMs: 8000, maxBytes: 1_000_000 });
       const found = expect === null ? null : r.body.includes(expect);
@@ -218,13 +260,14 @@ export async function judgeClaim(c: ClaimInput, flow: Flow, history: number[]): 
   }
   if (outside === "mismatch") {
     const st = outsideEv.status as number;
-    problems.push(st < 200 || st >= 300 ? `The target answered HTTP ${st}, so the result is not where it should be.` : `The target does not show ${expect}, so the claimed result is not there.`);
+    if (outsideEv.found === false && where !== "the target") problems.push(`${where} has no record ${String(outsideEv.expect)}, so the claimed result never landed.`);
+    else problems.push(st < 200 || st >= 300 ? `The target answered HTTP ${st}, so the result is not where it should be.` : `The target does not show ${expect}, so the claimed result is not there.`);
   }
 
   const parts = [
     c.count !== null ? `${plural(c.count, "item")} claimed, inside the normal range (${range.source})` : `record ${c.record_id} claimed`,
     onTime === true ? "arrived on time" : null,
-    outside === "match" ? (expect ? `${expect} confirmed at the target` : "the target answered normally") : null,
+    outside === "match" ? (where !== "the target" ? `record ${String(outsideEv.expect)} confirmed in ${where}` : expect ? `${expect} confirmed at the target` : "the target answered normally") : null,
   ].filter(Boolean);
   const okText = `Verified: ${parts.join("; ")}.`;
 
