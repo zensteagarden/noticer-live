@@ -1,7 +1,8 @@
 "use client";
 // The Noticer phone ledger (approved native-iOS design, 2026-12-11), in two modes:
 //   "public": /live, Noticer's live public audit. Every row is a real signed receipt from the
-//             15-minute flagship audit of 25 public services.
+//             flagship audit of 25 public services (scheduled every 15 minutes; the scheduler
+//             can run late or skip runs, so the page always shows when the last check ran).
 //   "mine":   "/" for a signed-in agency. Every row is one of their own workflow runs, checked
 //             and signed by the private kernel.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -388,6 +389,8 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
 
   const shown = useMemo(() => (items ?? []).filter((r) => filter === "all" || r.v === filter), [items, filter]);
   const used = feed?.usage?.checks ?? 0;
+  // Public audit: when the newest check really ran. Shown first, so the page never looks fresher than it is.
+  const lastAt = !mine && items && items.length ? items.reduce((m, r) => (Date.parse(r.created_at) > Date.parse(m) ? r.created_at : m), items[0].created_at) : null;
   const subtitle = filter !== "all"
     ? `Showing ${NAME[filter]}`
     : !items
@@ -396,6 +399,8 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
     ? (() => { const n = (items ?? []).filter((r) => r.client === client && dayGroup(r.created_at, now) === "Today").length; return `${client} · ${n} ${n === 1 ? "run" : "runs"} today`; })()
     : mine
     ? `${feed?.brand_name || "Your workflows"} · ${used.toLocaleString()} checked this month`
+    : lastAt
+    ? `Last checked ${ago(lastAt, now)} · ${(stats.verified_24h ?? items.length).toLocaleString()} checked today`
     : `Live public audit · ${(stats.verified_24h ?? items.length).toLocaleString()} checked today`;
 
   let list: React.ReactNode;
@@ -500,7 +505,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                 <Chev />
               </button>
             ))
-          : <div className="empty"><Mark v={filter} size={44} /><b>No {NAME[filter].toLowerCase()} checks</b>{mine ? "Every run your workflows report is checked the moment it arrives." : "Every service is checked again every 15 minutes."}</div>}
+          : <div className="empty"><Mark v={filter} size={44} /><b>No {NAME[filter].toLowerCase()} checks</b>{mine ? "Every run your workflows report is checked the moment it arrives." : "Checks are scheduled every 15 minutes but can run late or be skipped. The time of the last check is at the top."}</div>}
       </div>
     );
   }
@@ -527,7 +532,11 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
           ) : (
             <>
               <b>Noticer&apos;s live public audit</b>
-              <p>Every row is a real check with a signed receipt: 25 public services, their status page compared with their live endpoint, every 15 minutes.</p>
+              <p className="fresh">
+                {lastAt ? <><strong>Last checked {whenLong(lastAt, now)}</strong> ({ago(lastAt, now)}).</> : items ? <strong>No checks to show yet.</strong> : "Loading the last check time."}
+              </p>
+              <p>Every row is a real check with a signed receipt: 25 public services, their status page compared with their live endpoint.</p>
+              <p>Checks are scheduled every 15 minutes. The scheduler that runs them often starts late or skips runs, so there can be hours with no new check. The time above is when the last one really ran.</p>
               <p>Tap a row for its receipt. Noticer does the same for an agency&apos;s n8n, Make and Zapier workflows.</p>
               <div className="links">
                 <a href="/">What Noticer does</a>
@@ -714,7 +723,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                   <p className="gfoot" style={{ marginTop: 0 }}>
                     {mine
                       ? "Noticer only receives counts and record ids from your workflows, and never connects to your n8n, Make or Zapier account."
-                      : "Every row is a real check with a real signed receipt. Noticer checks 25 public services every 15 minutes."}
+                      : `Every row is a real check with a real signed receipt. Checks of 25 public services are scheduled every 15 minutes, but can run late or be skipped.${lastAt ? ` Last checked ${whenLong(lastAt, now)}.` : ""}`}
                   </p>
                 </div>
                 <div className={`toast${toast && tab === "p" ? " on" : ""}`} role="status">{tab === "p" ? toast : ""}</div>
