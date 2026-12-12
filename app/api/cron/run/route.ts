@@ -6,6 +6,7 @@ import { syncCatalog } from "@/lib/watch/billing";
 import { judgeMissed, type Flow } from "@/lib/watch/claims";
 import { env } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
+import { runGateChecks } from "@/lib/watch/gates-run";
 
 export const maxDuration = 300;
 
@@ -42,13 +43,20 @@ async function run(request: Request) {
   } catch (e) {
     console.error("[claims] quiet-workflow sweep failed:", (e as Error).message);
   }
+  // Zap gates whose records have settled: ask the destination whether each one landed.
+  let gates = 0;
+  try {
+    gates = (await runGateChecks({ budgetMs: 90_000 })).filter((g) => g.receipt_id).length;
+  } catch (e) {
+    console.error("[gates] scheduled gate checks failed:", (e as Error).message);
+  }
   const due = await rpc<string[]>("watch_due", { p_limit: 12 });
   let checks = 0;
   for (const siteId of due) {
     const bundle = await rpc<SiteBundle | null>("watch_site_load", { p_site_id: siteId });
     if (!bundle) continue;
     for (const watcher of bundle.watchers) {
-      if (Date.now() - started > 240_000) return json({ sites: due.length, checks, missed, stopped: "time budget" });
+      if (Date.now() - started > 240_000) return json({ sites: due.length, checks, missed, gates, stopped: "time budget" });
       try {
         await runAndRecord(siteId, watcher);
         checks++;
@@ -57,7 +65,7 @@ async function run(request: Request) {
       }
     }
   }
-  return json({ sites: due.length, checks, missed });
+  return json({ sites: due.length, checks, missed, gates });
 }
 
 export const GET = run;
