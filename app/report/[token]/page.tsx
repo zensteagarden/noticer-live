@@ -2,8 +2,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { rpc } from "@/lib/watch/db";
+import { buildScorecard } from "@/lib/watch/scorecard";
 
 export const metadata: Metadata = { title: "Monthly proof report · Noticer", robots: { index: false, follow: false } };
 
@@ -47,13 +49,20 @@ export default function ReportPage({ params, searchParams }: { params: Params; s
 }
 
 async function ReportBody({ params, searchParams }: { params: Params; searchParams: Search }) {
+  // The report is read fresh on every visit. Waiting for the request first makes the current
+  // month (and the scorecard's "so far") a request-time value, never one frozen at prerender.
+  await connection();
   const { token } = await params;
   const sp = await searchParams;
   if (!/^[a-f0-9]{32}$/.test(token)) notFound();
-  const now = new Date().toISOString().slice(0, 7);
+  // Runs per request after `connection()`, so the new value is intended
+  // eslint-disable-next-line react-hooks/purity
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString().slice(0, 7);
   let asked = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : now;
   let r: Report | null = null;
   let brand: { name: string | null; logo: string | null } | null = null;
+  let days: { day: string; checks: number; proved: number; first_at: string }[] | null = null;
   // How far back this agency's plan keeps reports (Free 1 month, Solo and Agency 12, Scale 24).
   let earliest = "0000-00";
   try {
@@ -66,20 +75,27 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
   if (asked < earliest) asked = earliest;
   if (asked > now) asked = now;
   try {
-    [r, brand] = await Promise.all([
+    [r, brand, days] = await Promise.all([
       rpc<Report | null>("watch_report", { p_token: token, p_month: `${asked}-01` }),
       rpc<{ name: string | null; logo: string | null } | null>("watch_report_brand", { p_token: token }).catch(() => null),
+      // Day-by-day counts for the scorecard (migration 007). Without it the scorecard says so.
+      rpc<{ day: string; checks: number; proved: number; first_at: string }[] | null>("watch_report_days", { p_token: token, p_month: `${asked}-01` }).catch(() => null),
     ]);
   } catch {
     return <p className="mx-auto max-w-[820px] px-6 py-24 text-[#64748B]">This report could not be loaded just now. Please try again in a minute.</p>;
   }
   if (!r) notFound();
 
-  const proved = r.workflows.reduce((a, w) => a + w.proved, 0);
-  const caught = r.workflows.reduce((a, w) => a + w.disproved, 0);
-  const unsure = r.workflows.reduce((a, w) => a + w.inconclusive, 0);
-  const fixes = r.problems.filter((p) => p.fixed_at).map((p) => new Date(p.fixed_at!).getTime() - new Date(p.at).getTime()).sort((a, b) => a - b);
-  const medianFix = fixes.length ? fixes[Math.floor(fixes.length / 2)] : null;
+  const sc = buildScorecard({
+    month: r.month,
+    nowMs,
+    workflows: r.workflows,
+    problems: r.problems,
+    receipts: r.receipts,
+    receiptsCap: 300,
+    days: Array.isArray(days) ? days.map((d) => ({ ...d, checks: Number(d.checks), proved: Number(d.proved) })) : null,
+  });
+  const pct = (n: number) => `${n.toFixed(n === 100 || n === 0 ? 0 : 1)}%`;
   const base = `/report/${token}`;
 
   return (
@@ -96,18 +112,37 @@ async function ReportBody({ params, searchParams }: { params: Params; searchPara
         {r.month < now && <Link href={`${base}?month=${shift(r.month, 1)}`} className="underline-offset-4 hover:underline">Next month →</Link>}
       </div>
 
-      <section className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { n: String(proved), l: "runs verified", t: "text-[#047857]" },
-          { n: String(caught), l: "problems caught", t: caught ? "text-[#B91C1C]" : "" },
-          { n: medianFix === null ? "–" : span(medianFix), l: "typical time to fix", t: "" },
-          { n: String(unsure), l: "not certified", t: unsure ? "text-[#A35A00]" : "" },
-        ].map((k) => (
-          <div key={k.l} className="rounded-2xl border border-[#E8E5DE] bg-white px-5 py-5">
-            <p className={`text-[30px] font-bold leading-none tabular-nums ${k.t}`}>{k.n}</p>
-            <p className="mt-2 text-[14px] text-[#64748B]">{k.l}</p>
-          </div>
-        ))}
+      <section className="mt-10" aria-labelledby="scorecard">
+        <h2 id="scorecard" className="text-[20px] font-bold">Scorecard</h2>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[
+            { n: sc.runsChecked.toLocaleString("en-US"), l: "runs checked", t: "" },
+            { n: sc.failuresCaught.toLocaleString("en-US"), l: "failures caught", t: sc.failuresCaught ? "text-[#B91C1C]" : "" },
+            { n: sc.medianRecoveryMinutes === null ? "–" : span(sc.medianRecoveryMinutes * 60_000), l: "median time to recovery", t: "" },
+            { n: sc.fullProofDays === null ? "–" : `${sc.fullProofDays}${sc.daysChecked ? ` of ${sc.daysChecked}` : ""}`, l: "days with full proof", t: "text-[#047857]" },
+            { n: sc.proofUptimePct === null ? "–" : pct(sc.proofUptimePct), l: "uptime of proof", t: "" },
+          ].map((k) => (
+            <div key={k.l} className="rounded-2xl border border-[#E8E5DE] bg-white px-5 py-5">
+              <p className={`text-[30px] font-bold leading-none tabular-nums ${k.t}`}>{k.n}</p>
+              <p className="mt-2 text-[14px] text-[#64748B]">{k.l}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[14px] text-[#64748B]">
+          {sc.verified.toLocaleString("en-US")} verified
+          {sc.notCertified > 0 && <span className="text-[#A35A00]"> · {sc.notCertified.toLocaleString("en-US")} not certified</span>}
+          {r.month === now && " · this month so far"}
+        </p>
+        <details className="mt-2 text-[14px] text-[#64748B]">
+          <summary className="cursor-pointer">How these are counted</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Runs checked: every verdict this month, including checks made when an expected run did not arrive.</li>
+            <li>Median time to recovery: from each caught failure to the next verified run of the same workflow.</li>
+            <li>Days with full proof: days (UTC) with at least one check, where every check was verified.</li>
+            <li>Uptime of proof: from the first check this month until now (or the month&apos;s end), the share of time with no caught failure waiting for a verified run.</li>
+            {sc.notes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        </details>
       </section>
 
       {r.workflows.length === 0 ? (
