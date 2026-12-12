@@ -32,5 +32,12 @@ export const FLOW_PLANS = {
 } as const;
 export type FlowPlanId = Exclude<keyof typeof FLOW_PLANS, "free">;
 export const FLOW_PAID: FlowPlanId[] = ["solo", "agency", "scale"];
+/** Yearly billing: 12 months for the price of this many. */
+export const YEARLY_MONTHS = 10;
+export const yearlyPrice = (plan: FlowPlanId): number => FLOW_PLANS[plan].price * YEARLY_MONTHS;
+
+/** New accounts get the Agency plan's features free for this many days, then fall back to Free. No card. */
+export const TRIAL_DAYS = 14;
+
 /** Founding agencies: a full first year of the Agency plan, paid once. */
 export const FOUNDING = { price: 199, limit: 10 } as const;

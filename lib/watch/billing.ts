@@ -1,7 +1,7 @@
 // Polar billing: products for the paid plans, checkout, the customer portal and the webhook.
 // Set up on first use: the products and the webhook endpoint are created if they are missing.
 import "server-only";
-import { FLOW_PAID, FLOW_PLANS, FOUNDING, PAID_PLANS, PLANS, SITE_URL, requireEnv, type FlowPlanId, type PlanId } from "./config";
+import { FLOW_PAID, FLOW_PLANS, FOUNDING, PAID_PLANS, PLANS, SITE_URL, YEARLY_MONTHS, requireEnv, yearlyPrice, type FlowPlanId, type PlanId } from "./config";
 import { rpc } from "./db";
 
 const API = "https://api.polar.sh/v1";
@@ -12,6 +12,8 @@ export interface Billing {
   products: Partial<Record<PlanId, string>>;
   /** Agency plans (Solo, Agency, Scale), monthly. */
   flowProducts?: Partial<Record<FlowPlanId, string>>;
+  /** The same agency plans, billed yearly (12 months for the price of YEARLY_MONTHS). */
+  flowYearly?: Partial<Record<FlowPlanId, string>>;
   /** Founding agency year, paid once. */
   founding?: string;
   webhookSecret: string;
@@ -118,7 +120,7 @@ export async function ensureBilling(): Promise<Billing> {
     }
   }
 
-  const next: Billing = { products, flowProducts, founding, webhookSecret, catalog: saved?.catalog };
+  const next: Billing = { products, flowProducts, flowYearly: saved?.flowYearly, founding, webhookSecret, catalog: saved?.catalog };
   await rpc("watch_setting_set", { p_key: "polar", p_value: next });
   return (cached = next);
 }
@@ -141,6 +143,40 @@ export async function createCheckout(user: { id: string; email: string }, plan: 
   }
 }
 
+/**
+ * The yearly versions of Solo, Agency and Scale. Made in Polar the first time someone picks
+ * yearly billing, so nothing else (checkout, webhooks) depends on them existing.
+ */
+export async function ensureYearly(): Promise<Billing> {
+  const billing = await ensureBilling();
+  if (FLOW_PAID.every((p) => billing.flowYearly?.[p])) return billing;
+  const flowYearly: Partial<Record<FlowPlanId, string>> = { ...(billing.flowYearly ?? {}) };
+  const existing = await polar<{ items: { id: string; metadata?: Record<string, unknown>; is_archived?: boolean }[] }>("/products/?limit=100");
+  for (const p of existing.items) {
+    if (p.is_archived) continue;
+    const yearly = String(p.metadata?.noticer_flow_plan_yearly ?? "") as FlowPlanId;
+    if (FLOW_PAID.includes(yearly) && !flowYearly[yearly]) flowYearly[yearly] = p.id;
+  }
+  for (const plan of FLOW_PAID) {
+    if (flowYearly[plan]) continue;
+    const def = FLOW_PLANS[plan];
+    const made = await polar<{ id: string }>("/products/", {
+      method: "POST",
+      body: {
+        name: `Noticer ${def.name}, yearly`,
+        description: `${flowDescription(plan)} Billed yearly: 12 months for the price of ${YEARLY_MONTHS}.`,
+        recurring_interval: "year",
+        prices: [{ amount_type: "fixed", price_amount: yearlyPrice(plan) * 100, price_currency: "usd" }],
+        metadata: { noticer_flow_plan_yearly: plan },
+      },
+    });
+    flowYearly[plan] = made.id;
+  }
+  const next: Billing = { ...billing, flowYearly };
+  await rpc("watch_setting_set", { p_key: "polar", p_value: next });
+  return (cached = next);
+}
+
 export async function createPortal(userId: string): Promise<string> {
   const made = await polar<{ customer_portal_url: string }>("/customer-sessions/", { method: "POST", body: { external_customer_id: userId } });
   return made.customer_portal_url;
@@ -150,11 +186,11 @@ export function planForProduct(billing: Billing, productId: string): PlanId | nu
   return PAID_PLANS.find((p) => billing.products[p] === productId) ?? null;
 }
 
-/** Checkout for an agency plan (monthly). */
-export async function createFlowCheckout(user: { id: string; email: string }, plan: FlowPlanId): Promise<string> {
-  const billing = await ensureBilling();
+/** Checkout for an agency plan, monthly or yearly. */
+export async function createFlowCheckout(user: { id: string; email: string }, plan: FlowPlanId, interval: "month" | "year" = "month"): Promise<string> {
+  const billing = interval === "year" ? await ensureYearly() : await ensureBilling();
   return checkout({
-    products: [billing.flowProducts![plan]],
+    products: [interval === "year" ? billing.flowYearly![plan] : billing.flowProducts![plan]],
     external_customer_id: user.id,
     customer_email: user.email || undefined,
     success_url: `${SITE_URL}/app/agency?upgraded=1`,
@@ -184,7 +220,7 @@ async function checkout(body: Record<string, unknown>): Promise<string> {
 }
 
 export function flowPlanForProduct(billing: Billing, productId: string): FlowPlanId | null {
-  return FLOW_PAID.find((p) => billing.flowProducts?.[p] === productId) ?? null;
+  return FLOW_PAID.find((p) => billing.flowProducts?.[p] === productId || billing.flowYearly?.[p] === productId) ?? null;
 }
 
 /**

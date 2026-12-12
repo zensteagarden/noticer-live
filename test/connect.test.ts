@@ -94,3 +94,16 @@ test("MCP: add_step_to_n8n_workflow and get_setup", async () => {
   const http = await (await call({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "get_setup", arguments: { platform: "http" } } })).json();
   assert.match(http.result.content[0].text, /api\/v1\/claims/);
 });
+
+test("webhook links: Slack or any public https address", async () => {
+  const { isSlack, validWebhook, postWebhook } = await import("../lib/connect/webhook");
+  assert.equal(isSlack("https://hooks.slack.com/services/T000/B000/XXXX"), true);
+  assert.equal(validWebhook("https://hooks.slack.com/services/T000/B000/XXXX"), true);
+  assert.equal(validWebhook("https://example.com/hooks/noticer"), true);
+  assert.equal(validWebhook("http://example.com/hook"), false);
+  assert.equal(validWebhook("https://user:pass@example.com/hook"), false);
+  assert.equal(validWebhook("https://localhost/hook"), false);
+  assert.equal(validWebhook("not a url"), false);
+  // A private address is refused before anything is sent.
+  await assert.rejects(postWebhook("https://127.0.0.1.nip.io/hook", "t", { event: "noticer.test", text: "t", sent_at: "x" }).then((r) => { if (r) throw new Error("not public"); }));
+});

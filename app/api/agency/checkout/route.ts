@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const who = await caller(request);
   if (!who.user) return json({ error: "Sign in first." }, 401);
   if (!env("POLAR_ACCESS_TOKEN")) return json({ error: "Checkout opens shortly. Please try again soon." }, 503);
-  const body = (await request.json().catch(() => null)) as { plan?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { plan?: unknown; interval?: unknown } | null;
   const plan = String(body?.plan ?? "");
   try {
     if (plan === "founding") {
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return json({ url: await createFoundingCheckout(who.user) });
     }
     if (!FLOW_PAID.includes(plan as FlowPlanId)) return json({ error: "Unknown plan." }, 400);
-    return json({ url: await createFlowCheckout(who.user, plan as FlowPlanId) });
+    return json({ url: await createFlowCheckout(who.user, plan as FlowPlanId, body?.interval === "year" ? "year" : "month") });
   } catch {
     return json({ error: "Checkout could not be started. Please try again in a minute." }, 502);
   }

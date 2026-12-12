@@ -4,6 +4,7 @@
 // silently when RESEND_API_KEY or the sending address (ALERT_FROM_EMAIL) is not set.
 import "server-only";
 import { saidFound, type ClaimFacts } from "@/lib/receipt/model";
+import { postWebhook } from "@/lib/connect/webhook";
 import { SITE_URL, env } from "./config";
 import { rpc } from "./db";
 
@@ -120,13 +121,19 @@ export async function sendAlert(a: Alert, c: AlertContext): Promise<boolean> {
   ].filter(Boolean) as string[];
   const jobs: Promise<unknown>[] = [];
 
-  if (a.slack && /^https:\/\/hooks\.slack\.com\/services\//.test(a.slack)) {
+  // The alert link: Slack's own format for a Slack link, a JSON event for any other https webhook.
+  if (a.slack) {
     jobs.push(
-      fetch(a.slack, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: `${a.type === "problem" ? ":red_circle:" : ":large_green_circle:"} *${title}*\n${lines.join("\n")}` }),
-        signal: AbortSignal.timeout(5000),
+      postWebhook(a.slack, `${a.type === "problem" ? ":red_circle:" : ":large_green_circle:"} *${title}*\n${lines.join("\n")}`, {
+        event: "noticer.alert",
+        type: a.type,
+        client: a.client,
+        workflow: a.workflow,
+        finding: c.finding,
+        receipt_url: receipt,
+        dashboard_url: `${SITE_URL}/app/agency`,
+        text: `${title}\n${lines.join("\n")}`,
+        sent_at: new Date().toISOString(),
       }),
     );
   }
@@ -170,12 +177,12 @@ export interface UsageNotice {
   slack: string | null;
 }
 
-/** One Slack note when the month's checks pass 80% and again at 100%. Nothing is ever cut off. */
+/** One note to the alert link (Slack or webhook) when the month's checks pass 80% and again at 100%. Nothing is ever cut off. */
 export async function sendUsageNotice(u: UsageNotice): Promise<void> {
-  if (!u.slack || !/^https:\/\/hooks\.slack\.com\/services\//.test(u.slack)) return;
+  if (!u.slack) return;
   const plan = u.plan.charAt(0).toUpperCase() + u.plan.slice(1);
   const text = u.level >= 100
     ? `:large_blue_circle: *Noticer: you have used all ${u.limit.toLocaleString("en-US")} checks on your ${plan} plan this month.* Checking carries on as normal for the rest of the month. Move up a plan for next month: ${SITE_URL}/app/agency`
     : `:large_blue_circle: *Noticer: ${u.used.toLocaleString("en-US")} of ${u.limit.toLocaleString("en-US")} checks used this month (80%).* Nothing stops if you go over. Plans: ${SITE_URL}/pricing`;
-  await fetch(u.slack, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(5000) }).catch(() => null);
+  await postWebhook(u.slack, text, { event: "noticer.usage", text: text.replace(/:[a-z_]+:|\*/g, "").trim(), dashboard_url: `${SITE_URL}/app/agency`, sent_at: new Date().toISOString() }).catch(() => null);
 }
