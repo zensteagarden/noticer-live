@@ -42,7 +42,7 @@ jobs:
           gzip -9 -c /tmp/out.json > /tmp/out.json.gz
           openssl rand -hex 32 > /tmp/k
           openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/out.json.gz -out staleness-results/run-$ts.bin -pass file:/tmp/k
-          openssl pkeyutl -encrypt -pubin -inkey scripts/staleness/probe_pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k -out staleness-results/run-$ts.key
+          openssl pkeyutl -encrypt -pubin -inkey scripts/staleness/probe_pub.txt -pkeyopt rsa_padding_mode:oaep -in /tmp/k -out staleness-results/run-$ts.key
           rm -f /tmp/k /tmp/out.json /tmp/out.json.gz
           git config user.name "noticer-bot"
           git config user.email "noticer-bot@users.noreply.github.com"
