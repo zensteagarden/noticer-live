@@ -452,7 +452,7 @@ def main():
                                                     "publicationDate", "createdAt")})
                 row["custom_fields"] = (j.get("metadata") or {}).get("custom_fields")
                 row["displayType"] = j.get("displayType"); row["viewType"] = j.get("viewType")
-                row["description_head"] = (j.get("description") or "")[:400]
+                row["description_head"] = (j.get("description") or "")[:4000]
                 cols = [c for c in (j.get("columns") or [])
                         if c.get("dataTypeName") in ("calendar_date", "floating_timestamp", "fixed_timestamp")
                         and not str(c.get("fieldName", "")).startswith(":")][:3]
