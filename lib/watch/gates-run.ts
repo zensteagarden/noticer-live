@@ -2,6 +2,7 @@
 import "server-only";
 import { rpc } from "./db";
 import { judgeGate, type GateEvent, type GateInfo } from "./gates";
+import { bearerFor } from "./hubspot-oauth";
 
 interface Due {
   gate: GateInfo;
@@ -25,7 +26,14 @@ export async function runGateChecks(opts: { owner?: string; gate?: string; budge
     if (d.events.length > batch.length) {
       await rpc("watch_gate_release", { p_gate_id: d.gate.id, p_ids: d.events.slice(150).map((e) => e.id) });
     }
-    const j = await judgeGate(d.gate, batch, d.token);
+    // An OAuth connection is traded for a fresh access token; a refusal reads as "connection removed".
+    let token: string | null = null;
+    try {
+      token = await bearerFor(d.token);
+    } catch (e) {
+      console.error("[gates] HubSpot token refresh failed:", (e as Error).message);
+    }
+    const j = await judgeGate(d.gate, batch, token);
     if (j.retry && !opts.gate) {
       await rpc("watch_gate_release", { p_gate_id: d.gate.id, p_ids: batch.map((e) => e.id) });
       out.push({ gate_id: d.gate.id, retry: true });

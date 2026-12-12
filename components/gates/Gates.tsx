@@ -78,6 +78,16 @@ export function Gates() {
     supabase().auth.getSession().then(({ data }) => (data.session ? load() : setSignedIn(false)));
   }, [load]);
 
+  // Back from HubSpot's approve screen: say how it went once, then tidy the address bar.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("hubspot");
+    if (!q) return;
+    const said: Record<string, string> = { connected: "HubSpot connected", cancelled: "HubSpot was not connected", expired: "That took too long. Try Connect again", failed: "HubSpot did not connect. Try again", limit: "Too many connections on this account" };
+    const msg = said[q] ?? "";
+    setTimeout(() => { setToast(msg); setTimeout(() => setToast(""), 2400); }, 0);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   const go = (v: View) => {
     setErr(""); setOk(""); setText(""); setRaw(false);
     setView(v);
@@ -88,12 +98,12 @@ export function Gates() {
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 1600); };
   const copy = async (t: string, what = "Copied") => { try { await navigator.clipboard.writeText(t); flash(what); } catch { flash("Copy did not work"); } };
 
-  async function saveHubspot() {
+  // One click: HubSpot's own sign-in and approve screen, then back here. No tokens to copy.
+  async function connectHubspot() {
     setBusy(true); setErr("");
-    const r = await api<{ id: string }>("/api/v1/connections", { body: { provider: "hubspot", token: text.trim() } });
-    setBusy(false);
-    if (!r.ok) return setErr(r.data.error ?? "That did not work.");
-    setText(""); await load(); go({ v: "home" }); flash("HubSpot connected");
+    const r = await api<{ url: string }>("/api/v1/connections/hubspot/start", { method: "POST" });
+    if (!r.ok || !r.data.url) { setBusy(false); return setErr(r.data.error ?? "That did not work."); }
+    window.location.assign(r.data.url);
   }
   async function saveZapier() {
     setBusy(true); setErr("");
@@ -198,19 +208,9 @@ export function Gates() {
       <>
         {bar("HubSpot", { v: "home" })}
         <h1 className="large">Connect HubSpot</h1>
-        <p className="sub">Noticer only reads contacts. The token is stored encrypted and never shown again.</p>
-        <p className="ghead">In HubSpot</p>
-        <div className="grp">
-          <ol className="steps">
-            <li>Open Settings, then Integrations, then Private Apps (it may say Legacy Apps).</li>
-            <li>Create an app named Noticer. Under Scopes, tick <b>crm.objects.contacts.read</b> only.</li>
-            <li>Create it, then copy the access token. It starts with pat-.</li>
-          </ol>
-        </div>
-        <p className="ghead">Access token</p>
-        <div className="grp"><input type="password" autoComplete="off" spellCheck={false} placeholder="pat-na1-…" value={text} onChange={(e) => setText(e.target.value)} aria-label="HubSpot access token" /></div>
+        <p className="sub">HubSpot asks you to approve. Noticer can only read contacts, nothing else, and you can disconnect at any time.</p>
         {err && <p className="err">{err}</p>}
-        <button className="action" disabled={busy || !text.trim()} onClick={saveHubspot}>{busy ? "Checking…" : hub ? "Replace connection" : "Connect"}</button>
+        <button className="action" disabled={busy} onClick={connectHubspot}>{busy ? "Opening HubSpot…" : hub ? "Reconnect HubSpot" : "Connect HubSpot"}</button>
       </>
     );
   } else if (view.v === "zapier") {
