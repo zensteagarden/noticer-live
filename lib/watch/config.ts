@@ -25,11 +25,12 @@ export const PAID_PLANS: PlanId[] = ["starter", "pro", "agency"];
 
 // Plans for automation agencies (proof that each client workflow did its job).
 export const FLOW_PLANS = {
-  solo: { name: "Solo", price: 29, clients: 3, workflows: 25, blurb: "Slack alerts, monthly proof report with Noticer branding" },
-  agency: { name: "Agency", price: 99, clients: 15, workflows: 150, blurb: "White-label reports with your name, client share links" },
-  scale: { name: "Scale", price: 299, clients: 50, workflows: 600, blurb: "Team seats, exports, priority support" },
+  free: { name: "Free", price: 0, clients: 1, checks: 1000, caught: "1 hour", reports: "Noticer name", history: "7 days", reportMonths: 1, blurb: "Try it on one client. Free for as long as you like." },
+  solo: { name: "Solo", price: 29, clients: 3, checks: 10000, caught: "15 min", reports: "Noticer name", history: "30 days", reportMonths: 12, blurb: "For freelancers with a few clients." },
+  agency: { name: "Agency", price: 99, clients: 15, checks: 50000, caught: "15 min", reports: "Your logo", history: "90 days", reportMonths: 12, blurb: "For agencies. Reports carry your logo." },
+  scale: { name: "Scale", price: 299, clients: 50, checks: 250000, caught: "15 min", reports: "Your logo", history: "90 days", reportMonths: 24, blurb: "For larger agencies with many clients." },
 } as const;
-export type FlowPlanId = keyof typeof FLOW_PLANS;
+export type FlowPlanId = Exclude<keyof typeof FLOW_PLANS, "free">;
 export const FLOW_PAID: FlowPlanId[] = ["solo", "agency", "scale"];
 /** Founding agencies: a full first year of the Agency plan, paid once. */
 export const FOUNDING = { price: 199, limit: 10 } as const;

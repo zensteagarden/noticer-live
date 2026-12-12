@@ -15,6 +15,17 @@ export interface Billing {
   /** Founding agency year, paid once. */
   founding?: string;
   webhookSecret: string;
+  /** Which version of the product names and descriptions Polar has. */
+  catalog?: string;
+}
+
+// ---- product names and descriptions (pricing ladder approved 2026-12-12) ----------------------
+const CATALOG = "2026-12-12";
+const FOUNDING_NAME = "Founding offer: Agency plan, first year";
+const FOUNDING_DESCRIPTION = `The Agency plan for your whole first year, paid once: 15 clients, 50,000 checks a month, reports with your logo, 90 days of history. Normally $99 a month. For the first ${FOUNDING.limit} agencies only.`;
+function flowDescription(plan: FlowPlanId): string {
+  const d = FLOW_PLANS[plan];
+  return `${d.blurb} ${d.clients} clients, ${d.checks.toLocaleString("en-US")} checks a month, quiet workflows caught within ${d.caught}, proof reports with ${d.reports === "Your logo" ? "your logo" : "the Noticer name"}, ${d.history} of history. Unlimited workflows, Slack alerts and signed receipts on every plan.`;
 }
 
 async function polar<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -61,7 +72,7 @@ export async function ensureBilling(): Promise<Billing> {
       method: "POST",
       body: {
         name: `Noticer ${def.name}`,
-        description: `Proof that each client automation did its job. ${def.clients} clients, ${def.workflows} workflows. ${def.blurb}.`,
+        description: flowDescription(plan),
         recurring_interval: "month",
         prices: [{ amount_type: "fixed", price_amount: def.price * 100, price_currency: "usd" }],
         metadata: { noticer_flow_plan: plan },
@@ -73,8 +84,8 @@ export async function ensureBilling(): Promise<Billing> {
     const made = await polar<{ id: string }>("/products/", {
       method: "POST",
       body: {
-        name: "Founding agency: first year of Agency plan",
-        description: `A full year of the Agency plan (15 clients, 150 workflows, white-label reports), paid once. Normally $99 a month. Limited to the first ${FOUNDING.limit} agencies. We set up your first workflow for you.`,
+        name: FOUNDING_NAME,
+        description: FOUNDING_DESCRIPTION,
         prices: [{ amount_type: "fixed", price_amount: FOUNDING.price * 100, price_currency: "usd" }],
         metadata: { noticer_founding: "1" },
       },
@@ -107,7 +118,7 @@ export async function ensureBilling(): Promise<Billing> {
     }
   }
 
-  const next: Billing = { products, flowProducts, founding, webhookSecret };
+  const next: Billing = { products, flowProducts, founding, webhookSecret, catalog: saved?.catalog };
   await rpc("watch_setting_set", { p_key: "polar", p_value: next });
   return (cached = next);
 }
@@ -174,4 +185,28 @@ async function checkout(body: Record<string, unknown>): Promise<string> {
 
 export function flowPlanForProduct(billing: Billing, productId: string): FlowPlanId | null {
   return FLOW_PAID.find((p) => billing.flowProducts?.[p] === productId) ?? null;
+}
+
+/**
+ * Brings Polar's products in line with the current pricing ladder, once per catalog version:
+ * renames and re-describes Solo, Agency, Scale and the founding year, and archives the old
+ * Noticer Watch plans (existing subscriptions on them keep working). Runs from the cron job,
+ * so it happens on production only.
+ */
+export async function syncCatalog(): Promise<"done" | "current"> {
+  const billing = await ensureBilling();
+  if (billing.catalog === CATALOG) return "current";
+  for (const plan of FLOW_PAID) {
+    const id = billing.flowProducts?.[plan];
+    if (id) await polar(`/products/${id}`, { method: "PATCH", body: { name: `Noticer ${FLOW_PLANS[plan].name}`, description: flowDescription(plan) } });
+  }
+  if (billing.founding) await polar(`/products/${billing.founding}`, { method: "PATCH", body: { name: FOUNDING_NAME, description: FOUNDING_DESCRIPTION } });
+  for (const plan of PAID_PLANS) {
+    const id = billing.products[plan];
+    if (id) await polar(`/products/${id}`, { method: "PATCH", body: { is_archived: true } });
+  }
+  const next: Billing = { ...billing, catalog: CATALOG };
+  await rpc("watch_setting_set", { p_key: "polar", p_value: next });
+  cached = next;
+  return "done";
 }

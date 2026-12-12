@@ -14,7 +14,8 @@ interface Feed {
   brand_name: string | null;
   brand_logo_url?: string | null;
   alerts?: { slack_set: boolean; slack_hint: string | null; email_on: boolean; email: string };
-  limits: { clients: number; workflows: number; white_label: boolean };
+  limits: { clients: number; workflows: number; checks: number; history_days: number; report_months: number; sweep_minutes: number; white_label: boolean };
+  usage?: { month: string; checks: number };
   keys: { id: string; prefix: string; created_at: string; last_used_at: string | null }[];
   clients: { id: string; name: string; share_token: string }[];
   flows: { id: string; client_id: string; name: string; expected_every_minutes: number | null; last_claim_at: string | null; last_verdict: Verdict | null }[];
@@ -38,6 +39,28 @@ const every = (m: number | null) => (m === null ? "no schedule set" : m < 60 ? `
 function Pill({ v }: { v: Verdict | null }) {
   if (!v) return <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[13px] text-[#64748B]">No runs yet</span>;
   return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${PILL[v]}`}>{WORD[v]}</span>;
+}
+
+/** Checks used this month against the plan. Going over never stops anything. */
+function UsageMeter({ used, limit }: { used: number; limit: number }) {
+  const pct = limit > 0 ? used / limit : 0;
+  const color = pct >= 1 ? "#FF3B30" : pct >= 0.8 ? "#FF9500" : "#34C759";
+  return (
+    <div className="mt-4">
+      <div className="flex justify-between text-[13px] text-[#64748B]">
+        <span>Checks this month</span>
+        <span>{used.toLocaleString("en-US")} of {limit.toLocaleString("en-US")}</span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1F5F9]" role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label="Checks used this month">
+        <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct * 100)}%`, background: color }} />
+      </div>
+      {pct >= 1 ? (
+        <p className="mt-2 text-[13px] text-[#B91C1C]">You have used this month&apos;s checks. Nothing stops: checking carries on, and you can move up a plan for next month.</p>
+      ) : pct >= 0.8 ? (
+        <p className="mt-2 text-[13px] text-[#A35A00]">You have used {Math.floor(pct * 100)}% of this month&apos;s checks. Nothing stops if you go over.</p>
+      ) : null}
+    </div>
+  );
 }
 
 export function AgencyDashboard() {
@@ -258,7 +281,7 @@ export function AgencyDashboard() {
           <section>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h2 className="text-[22px] font-bold">Clients</h2>
-              <p className="text-[14px] text-[#64748B]">{feed.clients.length} of {feed.limits.clients} clients · {feed.flows.length} of {feed.limits.workflows} workflows</p>
+              <p className="text-[14px] text-[#64748B]">{feed.clients.length} of {feed.limits.clients} client{feed.limits.clients === 1 ? "" : "s"} · {feed.flows.length} workflow{feed.flows.length === 1 ? "" : "s"}</p>
             </div>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {feed.clients.map((c) => {
@@ -369,24 +392,25 @@ export function AgencyDashboard() {
             )}
           </div>
 
-          <div className={`${card} p-6`}>
+          <div id="plan" className={`${card} scroll-mt-6 p-6`}>
             <h2 className="text-[18px] font-bold">Plan: {PLAN_NAME[feed.plan]}</h2>
             <p className="mt-1 text-[14px] text-[#64748B]">
-              {feed.limits.clients} client{feed.limits.clients === 1 ? "" : "s"}, {feed.limits.workflows} workflows
+              {feed.limits.clients} client{feed.limits.clients === 1 ? "" : "s"}, {feed.limits.checks.toLocaleString("en-US")} checks a month, {feed.limits.history_days} days of history
               {feed.plan_until && feed.plan !== "free" ? `, paid until ${when(feed.plan_until).split(",")[0]} ${new Date(feed.plan_until).getFullYear()}` : ""}.
             </p>
+            <UsageMeter used={feed.usage?.checks ?? 0} limit={feed.limits.checks} />
             {(feed.plan === "free" || feed.plan === "solo") && (
               <div className="mt-4 rounded-xl bg-[#FBF5E3] p-4">
                 <p className="font-semibold">Founding agencies: a full year of Agency for $199</p>
-                <p className="mt-1 text-[14px] text-[#6B5414]">15 clients, 150 workflows, white-label reports. Normally $99 a month. First 10 agencies only.</p>
+                <p className="mt-1 text-[14px] text-[#6B5414]">15 clients, 50,000 checks a month, reports with your logo. Normally $99 a month. First 10 agencies only.</p>
                 <button type="button" className={`${btn} mt-3`} disabled={busy === "founding"} onClick={() => checkout("founding")}>{busy === "founding" ? "Opening…" : "Take a founding place"}</button>
               </div>
             )}
             <div className="mt-4 grid gap-2">
               {([
-                ["solo", "Solo", "$29 a month", "3 clients, 25 workflows"],
-                ["agency", "Agency", "$99 a month", "15 clients, 150 workflows, white-label"],
-                ["scale", "Scale", "$299 a month", "50 clients, 600 workflows"],
+                ["solo", "Solo", "$29 a month", "3 clients, 10,000 checks a month, 30 days history"],
+                ["agency", "Agency", "$99 a month", "15 clients, 50,000 checks a month, your logo on reports"],
+                ["scale", "Scale", "$299 a month", "50 clients, 250,000 checks a month, 24 months of reports"],
               ] as const).map(([id, name, price, what]) => (
                 <div key={id} className="flex items-center justify-between gap-3 rounded-xl border border-[#F1EFEA] px-4 py-3">
                   <div>

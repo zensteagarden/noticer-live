@@ -2,6 +2,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { json, runAndRecord, type SiteBundle } from "@/lib/watch/api";
 import { sendAlert, type Alert } from "@/lib/watch/alerts";
+import { syncCatalog } from "@/lib/watch/billing";
 import { judgeMissed, type Flow } from "@/lib/watch/claims";
 import { env } from "@/lib/watch/config";
 import { rpc } from "@/lib/watch/db";
@@ -24,6 +25,10 @@ async function authorised(request: Request): Promise<boolean> {
 async function run(request: Request) {
   if (!(await authorised(request))) return json({ error: "forbidden" }, 403);
   const started = Date.now();
+  // Keep Polar's plan names and descriptions in line with the pricing ladder (production only).
+  if (process.env.VERCEL_ENV === "production" && env("POLAR_ACCESS_TOKEN")) {
+    await syncCatalog().catch((e) => console.error("[billing] catalog sync failed:", (e as Error).message));
+  }
   // Client workflows that went quiet: each quiet spell is judged and recorded once.
   let missed = 0;
   try {

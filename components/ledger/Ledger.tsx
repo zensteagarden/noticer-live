@@ -1,13 +1,19 @@
 "use client";
-// The Noticer site: a native-iOS style ledger of real, signed checks (approved design, 2026-12-11).
-// Notices = the live public audit (every row is a real receipt from the 15-minute flagship audit).
-// Profile = what Noticer is, the free pilot, the founding offer, sign in, appearance.
+// The Noticer phone ledger (approved native-iOS design, 2026-12-11), in two modes:
+//   "public": /live, Noticer's live public audit. Every row is a real signed receipt from the
+//             15-minute flagship audit of 25 public services.
+//   "mine":   "/" for a signed-in agency. Every row is one of their own workflow runs, checked
+//             and signed by the private kernel.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, supabase } from "@/components/watch/client";
 import "./ledger.css";
 
 type Verdict = "PROVED" | "INCONCLUSIVE" | "DISPROVED";
 type V = "ok" | "mid" | "bad";
-type Row = {
+type Filter = "all" | V;
+
+/** A public audit row from /api/board. */
+type BoardRow = {
   workflow_name: string;
   target_url: string;
   claimed_state: string;
@@ -23,6 +29,49 @@ type Row = {
 };
 type Stats = { verified_24h?: number; services?: number; disproved_24h?: number };
 
+/** One of the agency's own runs, from /api/agency/feed. */
+type Claim = {
+  id: string;
+  kind: "run" | "missed";
+  claimed_count: number | null;
+  record_id: string | null;
+  verdict: Verdict;
+  on_time: boolean | null;
+  in_range: boolean | null;
+  outside: string | null;
+  finding: string;
+  receipt_id: string | null;
+  receipt_auth: string | null;
+  latency_ms: number | null;
+  created_at: string;
+  workflow: string;
+  client: string;
+  share_token: string;
+};
+type AgencyFeed = {
+  plan: "free" | "solo" | "agency" | "scale";
+  brand_name: string | null;
+  alerts?: { email: string };
+  limits: { checks: number; clients: number };
+  usage?: { checks: number };
+  clients: { id: string; name: string; share_token: string }[];
+  claims: Claim[];
+};
+
+/** What one ledger row needs, whichever mode it came from. */
+type Item = {
+  key: string;
+  v: V;
+  title: string;
+  sub: string; // under the title in the All list (time is added)
+  cardSub: string; // under the title in a filtered list (time is added)
+  created_at: string;
+  kv: [string, string][];
+  note: string;
+  sig: { kind: "verify"; hash: string; signature: string } | { kind: "kernel"; receiptId: string } | { kind: "none" };
+  raw: unknown;
+};
+
 const V_OF: Record<Verdict, V> = { PROVED: "ok", INCONCLUSIVE: "mid", DISPROVED: "bad" };
 const NAME: Record<V, string> = { ok: "Proved", mid: "Inconclusive", bad: "Disproved" };
 const COL: Record<V, string> = { ok: "var(--green)", mid: "var(--orange)", bad: "var(--red)" };
@@ -31,7 +80,7 @@ const SUB: Record<V, string> = {
   mid: "Not enough evidence to decide.",
   bad: "The claim did not match what Noticer saw.",
 };
-type Filter = "all" | V;
+const PLAN_NAME = { free: "Free", solo: "Solo", agency: "Agency", scale: "Scale" } as const;
 
 function Mark({ v, size = 28 }: { v: V; size?: number }) {
   return (
@@ -63,10 +112,16 @@ function dayGroup(iso: string, now: number) {
   const start = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
   if (d.getTime() >= start) return "Today";
   if (d.getTime() >= start - 86400000) return "Yesterday";
-  return "Earlier this week";
+  if (d.getTime() >= start - 6 * 86400000) return "Earlier this week";
+  return "Earlier";
 }
 function clock(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+function whenLong(iso: string, now: number) {
+  const g = dayGroup(iso, now);
+  const day = g === "Today" || g === "Yesterday" ? g : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return `${day}, ${clock(iso)}`;
 }
 function host(url: string) {
   try { return new URL(url).host; } catch { return url; }
@@ -82,64 +137,134 @@ function colorJson(o: unknown) {
     });
 }
 
-export function Ledger() {
-  const [rows, setRows] = useState<Row[] | null>(null);
+function fromBoard(r: BoardRow): Item {
+  return {
+    key: r.receipt_hash,
+    v: V_OF[r.verdict],
+    title: r.workflow_name,
+    sub: `Says ${r.reported_status} · ${r.observed_state}`,
+    cardSub: host(r.target_url),
+    created_at: r.created_at,
+    kv: [
+      ["Reference", r.receipt_hash.slice(0, 12)],
+      ["Service", r.workflow_name],
+      ["Claim", r.claimed_state],
+      ["Result", r.observed_state],
+      ["Checked", `${host(r.target_url)}${r.latency_ms != null ? ` · ${r.latency_ms} ms` : ""}`],
+    ],
+    note: r.cause_summary,
+    sig: { kind: "verify", hash: r.receipt_hash, signature: r.signature },
+    raw: r.raw_receipt_json,
+  };
+}
+
+function claimResult(c: Claim) {
+  if (c.kind === "missed") return "Went quiet";
+  if (c.claimed_count != null) return `${Number(c.claimed_count).toLocaleString()} claimed`;
+  if (c.record_id) return "Record claimed";
+  return "Run reported";
+}
+function fromClaim(c: Claim): Item {
+  const v = V_OF[c.verdict];
+  const kv: [string, string][] = [
+    ["Reference", c.receipt_id ? c.receipt_id.slice(0, 12) : c.id.slice(0, 8)],
+    ["Workflow", c.workflow],
+    ["Client", c.client],
+    ["Claim", claimResult(c)],
+  ];
+  if (c.record_id) kv.push(["Record", c.record_id]);
+  if (c.on_time != null) kv.push(["On time", c.on_time ? "Yes" : "No"]);
+  if (c.in_range != null) kv.push(["Usual range", c.in_range ? "Inside" : "Outside"]);
+  const raw = { ...c } as Record<string, unknown>;
+  delete raw.share_token;
+  return {
+    key: c.id,
+    v,
+    title: c.workflow,
+    sub: `${c.client} · ${claimResult(c)}`,
+    cardSub: c.client,
+    created_at: c.created_at,
+    kv,
+    note: c.finding,
+    sig: c.receipt_id ? { kind: "kernel", receiptId: c.receipt_id } : { kind: "none" },
+    raw,
+  };
+}
+
+export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
+  const mine = mode === "mine";
+  const [items, setItems] = useState<Item[] | null>(null);
   const [stats, setStats] = useState<Stats>({});
+  const [feed, setFeed] = useState<AgencyFeed | null>(null);
+  const [email, setEmail] = useState("");
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0); // set when data arrives (no clock reads during prerender)
   const [filter, setFilter] = useState<Filter>("all");
   const [menuOpen, setMenuOpen] = useState(false);
   const [tab, setTab] = useState<"n" | "p">("n");
-  const [cur, setCur] = useState<Row | null>(null);
+  const [cur, setCur] = useState<Item | null>(null);
   const [stack, setStack] = useState<0 | 1 | 2>(0); // 0 list, 1 receipt, 2 raw json
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [layout, setLayout] = useState<"center" | "side">("center");
   const [sig, setSig] = useState<"checking" | "valid" | "invalid" | "unknown">("checking");
   const [toast, setToast] = useState("");
-  const [notice, setNotice] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const rcRef = useRef<HTMLDivElement>(null);
 
-  // Preferences, deep links and notices from the address bar.
+  // Preferences and deep links from the address bar.
   useEffect(() => {
     const saved = localStorage.getItem("noticer-theme");
     setTheme(saved === "dark" || saved === "light" ? saved : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     if (localStorage.getItem("noticer-layout") === "side") setLayout("side");
-    const p = new URLSearchParams(window.location.search);
-    if (p.get("tab") === "profile") setTab("p");
-    if (p.get("founding") === "full") setNotice("All ten founding places are taken. The free pilot is still open.");
-    else if (p.get("checkout") === "later") setNotice("Checkout is not open right now. Start the free pilot and we will hold your place.");
+    if (new URLSearchParams(window.location.search).get("tab") === "profile") setTab("p");
   }, []);
 
   const load = useCallback(async () => {
+    if (mine) {
+      const r = await api<AgencyFeed>("/api/agency/feed");
+      if (r.status === 401) {
+        // The saved session is no longer valid: forget it and show the front door.
+        await supabase().auth.signOut().catch(() => null);
+        window.location.replace("/");
+        return;
+      }
+      if (!r.ok) { setFailed(true); return; }
+      const { data } = await supabase().auth.getSession();
+      setEmail(data.session?.user.email ?? r.data.alerts?.email ?? "");
+      setFeed(r.data);
+      setItems(r.data.claims.map(fromClaim));
+      setFailed(false);
+      setNow(Date.now());
+      return;
+    }
     try {
       const res = await fetch("/api/board", { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { rows: Row[]; stats: Stats };
-      setRows(data.rows);
+      const data = (await res.json()) as { rows: BoardRow[]; stats: Stats };
+      setItems(data.rows.map(fromBoard));
       setStats(data.stats ?? {});
       setFailed(false);
       setNow(Date.now());
     } catch {
       setFailed(true);
     }
-  }, []);
+  }, [mine]);
   useEffect(() => {
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(() => document.visibilityState === "visible" && void load(), mine ? 30_000 : 60_000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, mine]);
 
-  // Open a receipt named in the address bar (?r=<receipt hash>) once the rows are in.
+  // Open a receipt named in the address bar (?r=<reference>) once the rows are in.
   const deepLinked = useRef(false);
   useEffect(() => {
-    if (!rows || deepLinked.current) return;
+    if (!items || deepLinked.current) return;
     deepLinked.current = true;
-    const r = new URLSearchParams(window.location.search).get("r");
-    const hit = r ? rows.find((x) => x.receipt_hash.startsWith(r.toLowerCase())) : undefined;
+    const r = new URLSearchParams(window.location.search).get("r")?.toLowerCase();
+    const hit = r ? items.find((x) => x.key.startsWith(r) || (x.sig.kind === "kernel" && x.sig.receiptId.startsWith(r))) : undefined;
     if (hit) openReceipt(hit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
+  }, [items]);
 
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".menu, .fbtn")) setMenuOpen(false); };
@@ -153,12 +278,13 @@ export function Ledger() {
     return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", key); };
   }, []);
 
-  function openReceipt(r: Row) {
-    setCur(r);
+  function openReceipt(it: Item) {
+    setCur(it);
     setStack(1);
-    setSig("checking");
     if (rcRef.current) rcRef.current.scrollTop = 0;
-    fetch(`/api/board/verify?hash=${r.receipt_hash}&signature=${r.signature}`, { cache: "no-store" })
+    if (it.sig.kind !== "verify") return;
+    setSig("checking");
+    fetch(`/api/board/verify?hash=${it.sig.hash}&signature=${it.sig.signature}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((j: { valid?: boolean }) => setSig(j.valid === true ? "valid" : j.valid === false ? "invalid" : "unknown"))
       .catch(() => setSig("unknown"));
@@ -180,7 +306,7 @@ export function Ledger() {
   }
   function share() {
     if (!cur) return;
-    const text = JSON.stringify(cur.raw_receipt_json, null, 2);
+    const text = JSON.stringify(cur.raw, null, 2);
     const done = (m: string) => { setToast(m); setTimeout(() => setToast(""), 1600); };
     try {
       navigator.clipboard.writeText(text).then(() => done("Copied to clipboard"), () => done("Could not copy"));
@@ -188,18 +314,36 @@ export function Ledger() {
       done("Could not copy");
     }
   }
+  async function signOut() {
+    await supabase().auth.signOut().catch(() => null);
+    window.location.replace("/");
+  }
 
-  const shown = useMemo(() => (rows ?? []).filter((r) => filter === "all" || V_OF[r.verdict] === filter), [rows, filter]);
-  const checked = stats.verified_24h ?? rows?.length ?? 0;
-  const subtitle = filter === "all"
-    ? `Live public audit · ${rows ? `${checked.toLocaleString()} checked today` : "loading"}`
-    : `Showing ${NAME[filter]}`;
+  const shown = useMemo(() => (items ?? []).filter((r) => filter === "all" || r.v === filter), [items, filter]);
+  const used = feed?.usage?.checks ?? 0;
+  const subtitle = filter !== "all"
+    ? `Showing ${NAME[filter]}`
+    : !items
+    ? "Loading"
+    : mine
+    ? `${feed?.brand_name || "Your workflows"} · ${used.toLocaleString()} checked this month`
+    : `Live public audit · ${(stats.verified_24h ?? items.length).toLocaleString()} checked today`;
 
   let list: React.ReactNode;
-  if (!rows) {
+  if (!items) {
     list = failed
       ? <div className="empty"><b>Can&apos;t reach the ledger</b>It will try again in a minute.</div>
       : Array.from({ length: 8 }, (_, i) => <div className="skel" key={i} aria-hidden="true"><span className="c" /><span><i style={{ width: "55%" }} /><i style={{ width: "80%", marginTop: 8 }} /></span></div>);
+  } else if (mine && items.length === 0) {
+    list = (
+      <div className="empty">
+        <Mark v="ok" size={44} />
+        <b>No runs yet</b>
+        Add the Noticer step to the end of one workflow. Its next run shows up here with a signed receipt.
+        <br />
+        <a href="/app/agency">Set up your first workflow</a>
+      </div>
+    );
   } else if (filter === "all") {
     let last = "";
     list = shown.map((r) => {
@@ -207,11 +351,11 @@ export function Ledger() {
       const head = g !== last ? <div className="sec">{g}</div> : null;
       last = g;
       return (
-        <div key={r.receipt_hash}>
+        <div key={r.key}>
           {head}
           <button className="row" type="button" onClick={() => openReceipt(r)}>
-            <span className="mk"><Mark v={V_OF[r.verdict]} /></span>
-            <span><b>{r.workflow_name}</b><span className="s">Says {r.reported_status} · {r.observed_state} · {ago(r.created_at, now)}</span></span>
+            <span className="mk"><Mark v={r.v} /></span>
+            <span><b>{r.title}</b><span className="s">{r.sub} · {ago(r.created_at, now)}</span></span>
             <Chev />
           </button>
         </div>
@@ -222,32 +366,47 @@ export function Ledger() {
       <div className="card">
         {shown.length
           ? shown.map((r) => (
-              <button className="row" type="button" key={r.receipt_hash} onClick={() => openReceipt(r)}>
-                <span className="mk"><Mark v={V_OF[r.verdict]} /></span>
-                <span><b>{r.workflow_name}</b><span className="s">{host(r.target_url)} · {dayGroup(r.created_at, now) === "Today" ? "Today" : dayGroup(r.created_at, now)} {clock(r.created_at)}</span></span>
+              <button className="row" type="button" key={r.key} onClick={() => openReceipt(r)}>
+                <span className="mk"><Mark v={r.v} /></span>
+                <span><b>{r.title}</b><span className="s">{r.cardSub} · {dayGroup(r.created_at, now)} {clock(r.created_at)}</span></span>
                 <Chev />
               </button>
             ))
-          : <div className="empty"><Mark v={filter} size={44} /><b>No {NAME[filter].toLowerCase()} checks</b>Every service is checked again every 15 minutes.</div>}
+          : <div className="empty"><Mark v={filter} size={44} /><b>No {NAME[filter].toLowerCase()} checks</b>{mine ? "Every run your workflows report is checked the moment it arrives." : "Every service is checked again every 15 minutes."}</div>}
       </div>
     );
   }
 
-  const v = cur ? V_OF[cur.verdict] : "ok";
+  const v = cur ? cur.v : "ok";
   const fOn = filter !== "all";
+  const pct = feed ? used / Math.max(1, feed.limits.checks) : 0;
 
   return (
     <div className="nl" data-theme={theme}>
       <div className="stage">
         <div className="side">
-          <b>Noticer</b>
-          <p>Proof that automations really worked. Every row here is a real check with a signed receipt: 25 public services, their status page compared with their live endpoint, every 15 minutes.</p>
-          <p>Tap a row for its receipt. Agencies: open Profile to start a free pilot.</p>
-          <div className="links">
-            <a href="/login?mode=signup&next=/app/agency">Start a free pilot</a>
-            <a href="/api/billing/founding">Founding place, $199 first year</a>
-            <a href="/login?next=/app/agency">Sign in</a>
-          </div>
+          {mine ? (
+            <>
+              <b>Your notices</b>
+              <p>Every run your workflows report, checked where the work was meant to land, with a signed receipt. Tap a row to open it.</p>
+              <div className="links">
+                <a href="/app/agency">Setup, clients and plan</a>
+                <a href="/live">Noticer&apos;s live public audit</a>
+                <a href="/docs#claims">API and n8n step</a>
+              </div>
+            </>
+          ) : (
+            <>
+              <b>Noticer&apos;s live public audit</b>
+              <p>Every row is a real check with a signed receipt: 25 public services, their status page compared with their live endpoint, every 15 minutes.</p>
+              <p>Tap a row for its receipt. Noticer does the same for an agency&apos;s n8n, Make and Zapier workflows.</p>
+              <div className="links">
+                <a href="/">What Noticer does</a>
+                <a href="/login?mode=signup&next=/app/agency">Start free</a>
+                <a href="/login?next=/">Sign in</a>
+              </div>
+            </>
+          )}
         </div>
         <div className="phone">
           <div className="scr" data-theme={theme} data-layout={layout}>
@@ -303,18 +462,18 @@ export function Ledger() {
                         <div className="hero-s"><div><h2 style={{ color: COL[v] }}>{NAME[v]}</h2><p>{SUB[v]}</p></div><span className="mk"><Mark v={v} size={40} /></span></div>
                       )}
                       <div className="kv">
-                        <div><span>Reference</span><span className="mono">{cur.receipt_hash.slice(0, 12)}</span></div>
-                        <div><span>Service</span><span>{cur.workflow_name}</span></div>
-                        <div><span>Claim</span><span>{cur.claimed_state}</span></div>
-                        <div><span>Result</span><span>{cur.observed_state}</span></div>
-                        <div><span>Time</span><span>{dayGroup(cur.created_at, now) === "Earlier this week" ? new Date(cur.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : dayGroup(cur.created_at, now)}, {clock(cur.created_at)}</span></div>
-                        <div><span>Checked</span><span>{host(cur.target_url)}{cur.latency_ms != null ? ` · ${cur.latency_ms} ms` : ""}</span></div>
-                        <div className="note"><span>Note</span><ul><li><i style={{ background: COL[v] }} /><span>{cur.cause_summary}</span></li>{v === "mid" && <li><i style={{ background: COL[v] }} /><span>Missing evidence is never counted as a pass.</span></li>}</ul></div>
+                        {cur.kv.map(([k, val], i) => (
+                          <div key={k}><span>{k}</span><span className={i === 0 ? "mono" : undefined}>{val}</span></div>
+                        ))}
+                        <div><span>Time</span><span>{whenLong(cur.created_at, now)}</span></div>
+                        <div className="note"><span>Note</span><ul><li><i style={{ background: COL[v] }} /><span>{cur.note}</span></li>{v === "mid" && <li><i style={{ background: COL[v] }} /><span>Missing evidence is never counted as a pass.</span></li>}</ul></div>
                         <div>
                           <span>Signature</span>
-                          {sig === "valid" ? (
-                            <span className="sigok"><svg viewBox="0 0 16 16"><path d="M8 1l5.5 2v4.3c0 3.6-2.4 6.3-5.5 7.7C4.9 13.6 2.5 10.9 2.5 7.3V3z" fill="currentColor" /><path d="M5.3 8.1l1.9 1.9 3.6-3.8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>Valid</span>
-                          ) : sig === "invalid" ? <span style={{ color: "var(--red)" }}>Not valid</span>
+                          {cur.sig.kind === "kernel" ? (
+                            <a className="sigok" href={`/receipts/${cur.sig.receiptId}`} target="_blank" rel="noreferrer"><SealIcon />Signed</a>
+                          ) : cur.sig.kind === "none" ? <span>Not signed</span>
+                            : sig === "valid" ? <span className="sigok"><SealIcon />Valid</span>
+                            : sig === "invalid" ? <span style={{ color: "var(--red)" }}>Not valid</span>
                             : sig === "checking" ? <span>Checking…</span> : <span>Can&apos;t check right now</span>}
                         </div>
                       </div>
@@ -331,7 +490,7 @@ export function Ledger() {
                   <span className="t">Raw JSON</span>
                   <button className="r" type="button" aria-label="Copy" onClick={share}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" /></svg></button>
                 </div>
-                <div className="scroll">{cur && <pre dangerouslySetInnerHTML={{ __html: colorJson(cur.raw_receipt_json) }} />}</div>
+                <div className="scroll">{cur && <pre dangerouslySetInnerHTML={{ __html: colorJson(cur.raw) }} />}</div>
                 <div className={`toast${toast ? " on" : ""}`} role="status">{toast}</div>
               </section>
 
@@ -339,23 +498,40 @@ export function Ledger() {
               <section className="screen grouped" hidden={tab !== "p"} aria-label="Profile">
                 <div className="lt"><div><h1>Profile</h1></div></div>
                 <div className="scroll">
-                  <div className="me"><span className="av">N</span><div><b>Noticer</b><span>Proof your automations worked</span></div></div>
-                  {notice && <p className="banner" role="status">{notice}</p>}
-                  <div className="ghead">For automation agencies</div>
-                  <div className="gtext">
-                    Your workflow says <b>success</b>. Noticer checks where the work was meant to land and tells you in minutes when the two disagree. Add one step to an n8n, Make or Zapier workflow; get a Slack alert when a run fails quietly, and a monthly proof report with your logo for each client.
-                  </div>
-                  <div className="offer">
-                    <div className="p">$199 first year</div>
-                    <p>Founding agency price, first 10 agencies only. Agency plan: 15 clients, 150 workflows, white-label reports. Normally $99 a month.</p>
-                    <a href="/login?mode=signup&next=/app/agency">Start a free pilot</a>
-                    <a className="sec" href="/api/billing/founding">Take a founding place for $199</a>
-                  </div>
-                  <div className="ghead">Account</div>
-                  <div className="grp">
-                    <a href="/login?next=/app/agency">Sign in<Chev /></a>
-                    <a href="/docs#claims">API and n8n step<Chev /></a>
-                  </div>
+                  {mine ? (
+                    <>
+                      <div className="me"><span className="av">{(feed?.brand_name || email || "N").charAt(0).toUpperCase()}</span><div><b>{feed?.brand_name || "Your agency"}</b><span>{email}</span></div></div>
+                      <div className="ghead">Plan</div>
+                      <div className="grp">
+                        <a href="/app/agency#plan">{feed ? PLAN_NAME[feed.plan] : "Plan"}<span className="v">{feed ? `${used.toLocaleString()} of ${feed.limits.checks.toLocaleString()} checks` : ""}</span><Chev /></a>
+                      </div>
+                      <div className="meter" aria-hidden="true"><i style={{ width: `${Math.min(100, pct * 100)}%`, background: pct >= 1 ? "var(--red)" : pct >= 0.8 ? "var(--orange)" : "var(--green)" }} /></div>
+                      {feed && feed.clients.length > 0 && (
+                        <>
+                          <div className="ghead">Client reports</div>
+                          <div className="grp">
+                            {feed.clients.map((c) => <a key={c.id} href={`/report/${c.share_token}`} target="_blank" rel="noreferrer">{c.name}<Chev /></a>)}
+                          </div>
+                        </>
+                      )}
+                      <div className="ghead">Account</div>
+                      <div className="grp">
+                        <a href="/app/agency">Setup, keys and Slack alerts<Chev /></a>
+                        <a href="/docs#claims">API and n8n step<Chev /></a>
+                        <a href="/live">Noticer&apos;s live public audit<Chev /></a>
+                        <button type="button" className="red" onClick={signOut}>Sign out</button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="me"><span className="av">N</span><div><b>Noticer</b><span>Live public audit</span></div></div>
+                      <div className="ghead">Account</div>
+                      <div className="grp">
+                        <a href="/login?next=/">Sign in<Chev /></a>
+                        <a href="/docs">API docs<Chev /></a>
+                      </div>
+                    </>
+                  )}
                   <div className="ghead">Appearance</div>
                   <div className="grp">
                     <label htmlFor="nl-dark">Dark mode<input type="checkbox" className="sw" id="nl-dark" checked={theme === "dark"} onChange={(e) => chooseTheme(e.target.checked)} /></label>
@@ -366,7 +542,11 @@ export function Ledger() {
                       </span>
                     </div>
                   </div>
-                  <p className="gfoot" style={{ marginTop: 0 }}>Notices shows Noticer&apos;s live public audit: real checks with real signed receipts. For your own workflows Noticer only receives counts and record ids, and never connects to your n8n, Make or Zapier account.</p>
+                  <p className="gfoot" style={{ marginTop: 0 }}>
+                    {mine
+                      ? "Noticer only receives counts and record ids from your workflows, and never connects to your n8n, Make or Zapier account."
+                      : "Every row is a real check with a real signed receipt. Noticer checks 25 public services every 15 minutes."}
+                  </p>
                 </div>
               </section>
             </div>
@@ -382,5 +562,11 @@ export function Ledger() {
         </div>
       </div>
     </div>
+  );
+}
+
+function SealIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l5.5 2v4.3c0 3.6-2.4 6.3-5.5 7.7C4.9 13.6 2.5 10.9 2.5 7.3V3z" fill="currentColor" /><path d="M5.3 8.1l1.9 1.9 3.6-3.8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
   );
 }
