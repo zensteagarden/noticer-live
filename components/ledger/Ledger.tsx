@@ -26,6 +26,7 @@ type BoardRow = {
   signature: string;
   raw_receipt_json: unknown;
   created_at: string;
+  relabeled?: boolean;
 };
 type Stats = { verified_24h?: number; services?: number; disproved_24h?: number };
 
@@ -68,6 +69,7 @@ type Item = {
   created_at: string;
   kv: [string, string][];
   note: string;
+  extra?: string;
   sig: { kind: "verify"; hash: string; signature: string } | { kind: "kernel"; receiptId: string } | { kind: "none" };
   raw: unknown;
 };
@@ -153,6 +155,7 @@ function fromBoard(r: BoardRow): Item {
       ["Checked", `${host(r.target_url)}${r.latency_ms != null ? ` · ${r.latency_ms} ms` : ""}`],
     ],
     note: r.cause_summary,
+    extra: r.relabeled ? "This run was signed under an older rule that counted a reachable endpoint as a pass. Noticer now shows it as inconclusive." : undefined,
     sig: { kind: "verify", hash: r.receipt_hash, signature: r.signature },
     raw: r.raw_receipt_json,
   };
@@ -466,7 +469,7 @@ export function Ledger({ mode = "public" }: { mode?: "public" | "mine" }) {
                           <div key={k}><span>{k}</span><span className={i === 0 ? "mono" : undefined}>{val}</span></div>
                         ))}
                         <div><span>Time</span><span>{whenLong(cur.created_at, now)}</span></div>
-                        <div className="note"><span>Note</span><ul><li><i style={{ background: COL[v] }} /><span>{cur.note}</span></li>{v === "mid" && <li><i style={{ background: COL[v] }} /><span>Missing evidence is never counted as a pass.</span></li>}</ul></div>
+                        <div className="note"><span>Note</span><ul><li><i style={{ background: COL[v] }} /><span>{cur.note}</span></li>{v === "mid" && <li><i style={{ background: COL[v] }} /><span>Missing evidence is never counted as a pass.</span></li>}{cur.extra && <li><i style={{ background: "var(--label-3)" }} /><span>{cur.extra}</span></li>}</ul></div>
                         <div>
                           <span>Signature</span>
                           {cur.sig.kind === "kernel" ? (

@@ -40,5 +40,30 @@ export async function loadBoard() {
   ]);
   if (!rowsRes.ok) throw new Error(`Reading receipts failed: HTTP ${rowsRes.status}`);
   const caught = catchRes.ok ? ((await catchRes.json()) as unknown[]) : [];
-  return { rows: (await rowsRes.json()) as unknown[], latestCatch: caught[0] ?? null, stats };
+  // Older runs counted a "key required" answer as proved. Show them as inconclusive and move
+  // them in the 24-hour numbers too, so nothing on the page overstates what was confirmed.
+  const day = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const weak = await fetch(`${base}&verdict=eq.PROVED&observed_state=ilike.*key%20required*&created_at=gt.${encodeURIComponent(day)}&limit=1`, {
+    headers: { ...headers, prefer: "count=exact" }, cache: "no-store", signal: AbortSignal.timeout(10_000),
+  }).then((r) => Number(r.headers.get("content-range")?.split("/")[1] ?? 0)).catch(() => 0);
+  const s = { ...(stats ?? {}) } as Record<string, unknown>;
+  if (weak > 0 && typeof s.proved_24h === "number") {
+    s.proved_24h = Math.max(0, s.proved_24h - weak);
+    s.inconclusive_24h = Number(s.inconclusive_24h ?? 0) + weak;
+  }
+  return { rows: ((await rowsRes.json()) as Record<string, unknown>[]).map(relabel), latestCatch: caught[0] ?? null, stats: s };
+}
+
+/** A pass that rests only on "the server answered, key required" is shown as inconclusive. */
+export function relabel(row: Record<string, unknown>): Record<string, unknown> {
+  const observed = String(row.observed_state ?? "");
+  if (row.verdict !== "PROVED" || !/key required/i.test(observed)) return row;
+  const code = observed.match(/HTTP (\d{3})/)?.[1];
+  return {
+    ...row,
+    verdict: "INCONCLUSIVE",
+    observed_state: `Reachable, can't confirm status${code ? ` (HTTP ${code})` : ""}`,
+    cause_summary: "The endpoint answered but needs a key, so Noticer can see it is reachable but cannot confirm the service is working.",
+    relabeled: true,
+  };
 }
