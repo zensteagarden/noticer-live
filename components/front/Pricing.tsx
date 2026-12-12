@@ -1,6 +1,7 @@
 // The pricing section of the front door, also the whole of /pricing (approved ladder, 2026-12-12).
 import { FLOW_PLANS, FOUNDING } from "@/lib/watch/config";
 import { QueryNotice } from "./FrontEffects";
+import { Guarantee } from "./Guarantee";
 
 export const SIGNUP = "/login?mode=signup&next=/app/agency";
 
@@ -51,6 +52,7 @@ export function PricingSection({ heading = "h2" }: { heading?: "h1" | "h2" }) {
           );
         })}
       </div>
+      <Guarantee />
       <div className="pnotes rv">
         <p className="all">
           Every plan checks each run the moment it reports, sends Slack alerts, signs every verdict, and gives each client a private monthly proof report. Unlimited workflows. No card needed to start.
