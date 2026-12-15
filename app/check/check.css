@@ -1,0 +1,502 @@
+/* Noticer Check: a measuring instrument, not a chat. White paper, true black ink, system type,
+   square edges. Colour never carries meaning alone: every verdict also has a mark and a word. */
+
+.nck {
+  --ink: #000000;
+  --ink-2: #3a3a3c;
+  --ink-3: #6c6c70;
+  --rule: #c7c7cc;
+  --rule-soft: #e5e5ea;
+  --paper: #ffffff;
+  --well: #f2f2f7;
+  --focus: #0040dd;
+  --proved: #0a7a2f;
+  --disproved: #c4221b;
+  --inconclusive: #8a5a00;
+  color-scheme: light;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: normal;
+}
+.nck *,
+.nck *::before,
+.nck *::after {
+  box-sizing: border-box;
+}
+.nck ::selection {
+  background: #cce0ff;
+  color: #000;
+}
+.nck a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+.nck :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.nck-wrap {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 4rem;
+}
+.nck-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 2.5rem;
+}
+.nck-brand {
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.nck-size {
+  display: flex;
+  gap: 0.25rem;
+}
+.nck-size button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.nck-h1 {
+  font-size: clamp(2.4rem, 8.4vw, 4.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  margin: 0 0 1rem;
+  max-width: 12ch;
+}
+.nck-lede {
+  font-size: 1.15rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin: 0 0 2rem;
+  max-width: 34ch;
+}
+
+/* The viewfinder: the one thing to remember. Corner marks frame the evidence like a lens. */
+.nck-frame {
+  position: relative;
+  padding: 0.9rem;
+}
+.nck-frame::before,
+.nck-frame::after,
+.nck-frame > .nck-corners::before,
+.nck-frame > .nck-corners::after {
+  content: "";
+  position: absolute;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0 solid var(--ink);
+  pointer-events: none;
+  transition: inset 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nck-frame::before { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.nck-frame::after { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.nck-frame > .nck-corners::before { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.nck-frame > .nck-corners::after { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+.nck-frame.is-over::before { top: -0.35rem; left: -0.35rem; }
+.nck-frame.is-over::after { top: -0.35rem; right: -0.35rem; }
+.nck-frame.is-over > .nck-corners::before { bottom: -0.35rem; left: -0.35rem; }
+.nck-frame.is-over > .nck-corners::after { bottom: -0.35rem; right: -0.35rem; }
+
+.nck-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 15rem;
+  width: 100%;
+  background: var(--well);
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  padding: 1.5rem;
+  cursor: pointer;
+  overflow: hidden;
+  border-radius: 0;
+}
+.nck-drop-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.nck-drop-sub {
+  color: var(--ink-3);
+  font-size: 0.95rem;
+  max-width: 30ch;
+}
+.nck-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 26rem;
+  object-fit: contain;
+  margin: 0 auto;
+}
+.nck-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  animation: nck-scan 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes nck-scan {
+  from { top: 4%; }
+  to { top: 96%; }
+}
+
+.nck-filebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.9rem 0;
+  font-size: 0.9rem;
+  color: var(--ink-3);
+}
+.nck-link {
+  background: none;
+  border: 0;
+  padding: 0.5rem 0;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+
+.nck-label {
+  display: block;
+  font-weight: 600;
+  margin: 1.75rem 0 0.5rem;
+}
+.nck-hint {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.nck-text {
+  width: 100%;
+  min-height: 6.5rem;
+  resize: vertical;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0.85rem 0.9rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+}
+.nck-text:focus-visible {
+  outline-offset: 0;
+}
+
+.nck-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 4rem;
+  margin-top: 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 90ms ease, background 120ms ease;
+}
+.nck-go:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.nck-go:disabled {
+  background: #8e8e93;
+  cursor: not-allowed;
+}
+.nck-fine {
+  margin-top: 0.85rem;
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+
+.nck-alert {
+  margin-top: 1.25rem;
+  padding: 0.9rem 1rem;
+  border-left: 3px solid var(--ink);
+  background: var(--well);
+}
+.nck-alert strong {
+  display: block;
+}
+
+/* Progress: a real list of steps with their state, not a spinner. */
+.nck-steps {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.nck-steps li {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink-3);
+}
+.nck-steps li[data-state="done"] { color: var(--ink); }
+.nck-steps li[data-state="now"] { color: var(--ink); font-weight: 600; }
+.nck-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid currentColor;
+}
+li[data-state="done"] .nck-dot { background: currentColor; }
+li[data-state="now"] .nck-dot { animation: nck-pulse 900ms ease-in-out infinite alternate; }
+@keyframes nck-pulse {
+  from { background: transparent; }
+  to { background: currentColor; }
+}
+
+/* The result. */
+.nck-result {
+  margin-top: 0.5rem;
+  animation: nck-arrive 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes nck-arrive {
+  from { opacity: 0; transform: translateY(0.75rem); }
+  to { opacity: 1; transform: none; }
+}
+.nck-verdict {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.1rem 0 1.25rem;
+  border-top: 6px solid currentColor;
+}
+.nck-verdict[data-v="PROVED"] { color: var(--proved); }
+.nck-verdict[data-v="DISPROVED"] { color: var(--disproved); }
+.nck-verdict[data-v="INCONCLUSIVE"] { color: var(--inconclusive); }
+.nck-mark {
+  flex: none;
+  width: 3.25rem;
+  height: 3.25rem;
+}
+.nck-vword {
+  font-size: clamp(2.3rem, 9vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.nck-vmean {
+  color: var(--ink-2);
+  font-size: 1rem;
+  margin: 0.25rem 0 0;
+}
+.nck-claim {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  margin: 0.25rem 0 1rem;
+}
+.nck-sec {
+  margin-top: 2rem;
+}
+.nck-h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0 0 0.6rem;
+}
+.nck-p {
+  margin: 0 0 0.75rem;
+  max-width: 62ch;
+}
+.nck-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.nck-sources li {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.nck-stance {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.nck-stance[data-s="supports"] { color: var(--proved); }
+.nck-stance[data-s="contradicts"] { color: var(--disproved); }
+.nck-stance[data-s="unclear"] { color: var(--ink-3); }
+.nck-quote {
+  margin: 0.5rem 0 0;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--rule);
+  color: var(--ink-2);
+}
+.nck-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+.nck-meta dt { color: var(--ink-3); }
+.nck-meta dd { margin: 0; overflow-wrap: anywhere; }
+.nck-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+.nck-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--ink-2);
+}
+.nck-list li { margin-bottom: 0.35rem; }
+
+.nck-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 2rem;
+}
+.nck-btn {
+  min-height: 3.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nck-btn.is-primary {
+  background: var(--ink);
+  color: #fff;
+}
+.nck-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.nck-toast {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.nck-foot {
+  margin-top: 4rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule-soft);
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.nck-sr {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.nck-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Admin */
+.nck-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.nck-table th,
+.nck-table td {
+  text-align: left;
+  padding: 0.45rem 0.5rem 0.45rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+  font-variant-numeric: tabular-nums;
+}
+.nck-table th { color: var(--ink-3); font-weight: 600; }
+.nck-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--rule-soft);
+  border-left: 1px solid var(--rule-soft);
+}
+.nck-stats div {
+  padding: 0.75rem;
+  border-right: 1px solid var(--rule-soft);
+  border-bottom: 1px solid var(--rule-soft);
+}
+.nck-stats b {
+  display: block;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.nck-stats span { color: var(--ink-3); font-size: 0.85rem; }
+.nck-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+.nck-form label { display: grid; gap: 0.25rem; font-size: 0.9rem; }
+.nck-form input {
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0.55rem 0.6rem;
+  font: inherit;
+  min-height: 2.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nck *,
+  .nck *::before,
+  .nck *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .nck-scan { top: 50%; }
+}
+@media (prefers-contrast: more) {
+  .nck { --ink-2: #000; --ink-3: #1c1c1e; --rule: #000; --rule-soft: #3a3a3c; }
+}
+
+@media (max-width: 30rem) {
+  .nck-actions { grid-template-columns: 1fr; }
+}
